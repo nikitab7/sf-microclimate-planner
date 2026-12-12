@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so `data` and
 from data.neighborhoods import NEIGHBORHOODS  # noqa: E402
 from ui.backend import get_conditions, plan_outfit  # noqa: E402
 from ui.layers import LAYERS, SHOES, icon, scale_html  # noqa: E402
+from ui.map import stop_map  # noqa: E402
 
 NAMES = sorted(NEIGHBORHOODS)
 AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
@@ -37,27 +38,38 @@ st.title("🌁 SF Microclimate Outfit Planner")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
 
-st.subheader("Where will you be today?")
-for i, stop in enumerate(st.session_state.stops):
-    c1, c2, c3, c4 = st.columns([3, 2, 2, 1], vertical_alignment="bottom")
-    stop["neighborhood"] = c1.selectbox("Neighborhood", NAMES, index=NAMES.index(stop["neighborhood"]), key=f"n{i}")
-    stop["start"] = c2.time_input("From", stop["start"], step=1800, key=f"s{i}")
-    stop["end"] = c3.time_input("Until", stop["end"], step=1800, key=f"e{i}")
-    if c4.button("Remove", key=f"r{i}", disabled=len(st.session_state.stops) == 1):
-        st.session_state.stops.pop(i)
+c_pick, c_map = st.columns([2, 3], gap="large")
+
+with c_pick:  # compact stop picker: one row per stop
+    st.markdown("##### Where will you be today?")
+    h0, h1, h2, h3, _ = st.columns([0.35, 3, 1.7, 1.7, 0.6])
+    h1.caption("Place")
+    h2.caption("From")
+    h3.caption("Until")
+    for i, stop in enumerate(st.session_state.stops):
+        c0, c1, c2, c3, c4 = st.columns([0.35, 3, 1.7, 1.7, 0.6], vertical_alignment="center", gap="small")
+        c0.markdown(f"**{i + 1}**")
+        stop["neighborhood"] = c1.selectbox("Neighborhood", NAMES, index=NAMES.index(stop["neighborhood"]),
+                                            key=f"n{i}", label_visibility="collapsed")
+        stop["start"] = c2.time_input("From", stop["start"], step=1800, key=f"s{i}", label_visibility="collapsed")
+        stop["end"] = c3.time_input("Until", stop["end"], step=1800, key=f"e{i}", label_visibility="collapsed")
+        if c4.button("", icon=":material/close:", key=f"r{i}", help="Remove stop",
+                     disabled=len(st.session_state.stops) == 1):
+            st.session_state.stops.pop(i)
+            st.rerun()
+
+    b1, b2 = st.columns(2)
+    if b1.button("➕ Add stop", width="stretch"):
+        last_end = st.session_state.stops[-1]["end"]
+        st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end,
+                                       "end": time(min(last_end.hour + 2, 23))})
         st.rerun()
+    submitted = b2.button("Plan my outfit", type="primary", width="stretch")
 
-b1, b2, _ = st.columns([1, 1, 4])
-if b1.button("➕ Add stop"):
-    last_end = st.session_state.stops[-1]["end"]
-    st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end, "end": time(min(last_end.hour + 2, 23))})
-    st.rerun()
-submitted = b2.button("Plan my outfit", type="primary")
-
-errors = [f"Stop {i + 1}: 'Until' must be after 'From'."
-          for i, s in enumerate(st.session_state.stops) if s["end"] <= s["start"]]
-for e in errors:
-    st.error(e)
+    errors = [f"Stop {i + 1}: 'Until' must be after 'From'."
+              for i, s in enumerate(st.session_state.stops) if s["end"] <= s["start"]]
+    for e in errors:
+        st.error(e)
 
 
 # ---------- Output ----------
@@ -152,12 +164,12 @@ def stop_layers(outfit: dict | None, stops: list[dict]) -> list[dict | None]:
             for i, s in enumerate(stops)]
 
 
-if submitted and not errors:
-    stops = [{"neighborhood": s["neighborhood"], "start": iso(s["start"]), "end": iso(s["end"])}
-             for s in st.session_state.stops]
+stops = [{"neighborhood": s["neighborhood"], "start": iso(s["start"]), "end": iso(s["end"])}
+         for s in st.session_state.stops]
+signature = [(s["neighborhood"], s["start"], s["end"]) for s in stops]
 
-    st.divider()
-    with st.spinner("Checking forecasts and local reports…"):
+if submitted and not errors:
+    with c_pick, st.spinner("Checking forecasts and local reports…"):
         conditions = []
         for stop in stops:
             try:
@@ -166,14 +178,35 @@ if submitted and not errors:
                 conditions.append(None)
         try:
             outfit = plan_outfit(stops)
+            error = None
         except Exception as e:
-            outfit = None
-            st.error(f"Couldn't plan an outfit: {e}")
-    if outfit:
-        outfit_section(outfit)
+            outfit, error = None, str(e)
+    st.session_state.result = {"signature": signature, "conditions": conditions, "outfit": outfit, "error": error}
+
+# Results stay on screen (and on the map) until a stop changes.
+result = st.session_state.get("result")
+if result and result["signature"] != signature:
+    result = None
+
+with c_map:
+    pins = [{"neighborhood": raw["neighborhood"], "label": f"{fmt_time(raw['start'])}–{fmt_time(raw['end'])}"}
+            for raw in st.session_state.stops]
+    if result:
+        st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=430)
+        st.caption("Glow: orange = light layer, blue = bundle up. Left icon = weather, right = what to wear.")
+    else:
+        st.pydeck_chart(stop_map(pins), height=430)
+        st.caption("Your stops, in order. Plan your outfit to add the weather.")
+
+if result:
+    st.divider()
+    if result["error"]:
+        st.error(f"Couldn't plan an outfit: {result['error']}")
+    if result["outfit"]:
+        outfit_section(result["outfit"])
 
     st.subheader("Conditions")
-    for raw, cond, layer in zip(st.session_state.stops, conditions, stop_layers(outfit, stops)):
+    for raw, cond, layer in zip(st.session_state.stops, result["conditions"], stop_layers(result["outfit"], stops)):
         conditions_row(raw, cond, layer)
 
 st.divider()
