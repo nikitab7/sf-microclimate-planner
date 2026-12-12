@@ -14,14 +14,7 @@ from ui.layers import LAYERS
 SF_VIEW = pdk.ViewState(latitude=37.7625, longitude=-122.4525, zoom=11.35, pitch=0)
 STATIC = pdk.View(type="MapView", controller=False)
 
-# Glow color: one neutral color before planning; after, warm (light layer) to cold (heavy layer).
-PENDING = [168, 85, 247]  # purple
-LAYER_COLOR = {
-    "tshirt": [239, 68, 68],        # red
-    "sweater": [249, 115, 22],      # orange
-    "light_jacket": [13, 148, 136],  # teal
-    "heavy_jacket": [37, 99, 235],   # blue
-}
+GLOW = [168, 85, 247]  # purple, same for every stop
 WEATHER_WORD = {"rain": "🌧️ rain likely", "fog": "🌫️ fog", "wind": "💨 windy", "cloud": "☁️ cloudy", "sun": "☀️ sunny"}
 FONT = "'Inter, Helvetica Neue, Arial, sans-serif'"
 
@@ -63,7 +56,7 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
         glows.append({
             "name": s["neighborhood"], "when": s.get("label", ""),
             "details": details, "wear": f"Wear: {LAYERS[layer]}" if layer in LAYERS else "",
-            "position": [place["lon"], place["lat"]], "color": LAYER_COLOR.get(layer, PENDING),
+            "position": [place["lon"], place["lat"]], "color": GLOW,
         })
 
     chosen = {g["name"] for g in glows}

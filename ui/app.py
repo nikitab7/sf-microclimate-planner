@@ -200,7 +200,7 @@ with c_map:
             for raw in st.session_state.stops]
     if result:
         st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=460)
-        st.caption("Hover a glow for details. Red/orange = light layer, teal/blue = bundle up.")
+        st.caption("Hover a glow for details.")
     else:
         st.pydeck_chart(stop_map(pins), height=460)
         st.caption("Hover a glow for details. Plan your outfit to add the weather.")
