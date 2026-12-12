@@ -4,6 +4,10 @@ San Francisco can be 65°F and sunny in the Mission while Ocean Beach is 50°F i
 
 It combines three forecast models and the National Weather Service with **what locals are reporting right now**. Claude finds those reports with Tavily. Later in the day, **Re-check** searches again and flags only the news that changes your outfit, such as fog rolling in early.
 
+![Pick your stops; the map shows where you'll be and, once planned, the weather and what to wear there](docs/planner.jpg)
+
+![The outfit: one layer and one pair of shoes for the whole day, with the reason and a Re-check button](docs/outfit.jpg)
+
 ## Run it in 2 minutes (no API keys needed)
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs the right Python for you).

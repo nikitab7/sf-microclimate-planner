@@ -19,7 +19,7 @@ LABEL_CHOSEN = [31, 41, 55, 255]  # #1F2937, the app's text color
 LABEL_OTHER = [100, 116, 139, 200]  # slate gray
 # Nudge labels that sit on top of each other at this zoom (pixels: right, down).
 LABEL_OFFSET = {"FiDi": [16, 9], "Chinatown": [-22, -7], "Potrero Hill": [8, 13], "Dogpatch": [22, -6]}
-WEATHER_WORD = {"rain": "🌧️ rain likely", "fog": "🌫️ fog", "wind": "💨 windy", "cloud": "☁️ cloudy", "sun": "☀️ sunny"}
+WEATHER_WORD = {"rain": "rain likely", "fog": "fog", "wind": "windy", "cloud": "cloudy", "sun": "sunny"}  # no emoji: the map tooltip font shows some as boxes
 FONT = "'Charter, Georgia, serif'"
 
 
