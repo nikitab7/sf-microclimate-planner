@@ -18,7 +18,7 @@ from ui.layers import LAYERS, SHOES, icon, scale_html  # noqa: E402
 from ui.map import stop_map  # noqa: E402
 
 NAMES = sorted(NEIGHBORHOODS)
-AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
+AGREEMENT_COLOR = {"high": "green", "medium": "gray", "low": "orange"}
 
 st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wide")
 # The map is a static picture: hide its zoom and full-screen buttons and the drag (grab) cursor.
@@ -41,9 +41,11 @@ def default_stops() -> list[dict]:
 if "stops" not in st.session_state:
     st.session_state.stops = default_stops()
 
-demo = st.sidebar.toggle("Demo mode", help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live forecasts.")
-
-st.title("🌁 SF Microclimate Outfit Planner")
+c_title, c_demo = st.columns([5, 1], vertical_alignment="center")
+c_title.title("SF Outfit Planner")
+# Small switch in the corner; ?demo=1 in the URL turns it on (handy on stage).
+demo = c_demo.toggle("Demo", value=st.query_params.get("demo") == "1",
+                     help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live data.")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
 
