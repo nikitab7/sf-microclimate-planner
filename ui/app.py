@@ -33,6 +33,8 @@ def default_stops() -> list[dict]:
 if "stops" not in st.session_state:
     st.session_state.stops = default_stops()
 
+demo = st.sidebar.toggle("Demo mode", help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live forecasts.")
+
 st.title("🌁 SF Microclimate Outfit Planner")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
@@ -161,7 +163,7 @@ if submitted and not errors:
         conditions = []
         for stop in stops:
             try:
-                conditions.append(get_conditions(stop["neighborhood"], stop["start"], stop["end"]))
+                conditions.append(get_conditions(stop["neighborhood"], stop["start"], stop["end"], demo=demo))
             except Exception:  # a failing stop shouldn't break the page
                 conditions.append(None)
         try:
