@@ -24,7 +24,9 @@ st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wid
 st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "[data-testid='stDeckGlJsonChart'] [data-testid='stBaseButton-elementToolbar']"
         "{display:none !important}"
-        "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}</style>")
+        "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
+        "[data-testid='stDeckGlJsonChart'] canvas:first-of-type{filter:saturate(2.2) brightness(1.03)}"
+        "[data-testid='stDeckGlJsonChart']{border:3px solid #1e1b4b;border-radius:18px;overflow:hidden}</style>")
 
 
 # ---------- Input ----------
@@ -198,7 +200,7 @@ with c_map:
             for raw in st.session_state.stops]
     if result:
         st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=460)
-        st.caption("Hover a glow for details. Orange = light layer, blue = bundle up.")
+        st.caption("Hover a glow for details. Red/orange = light layer, teal/blue = bundle up.")
     else:
         st.pydeck_chart(stop_map(pins), height=460)
         st.caption("Hover a glow for details. Plan your outfit to add the weather.")

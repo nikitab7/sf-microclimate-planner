@@ -15,12 +15,12 @@ SF_VIEW = pdk.ViewState(latitude=37.7625, longitude=-122.4525, zoom=11.35, pitch
 STATIC = pdk.View(type="MapView", controller=False)
 
 # Glow color: one neutral color before planning; after, warm (light layer) to cold (heavy layer).
-PENDING = [165, 180, 252]  # soft indigo
+PENDING = [168, 85, 247]  # purple
 LAYER_COLOR = {
-    "tshirt": [251, 146, 60],       # orange
-    "sweater": [250, 204, 21],      # yellow
-    "light_jacket": [56, 189, 248],  # sky
-    "heavy_jacket": [96, 165, 250],  # blue
+    "tshirt": [239, 68, 68],        # red
+    "sweater": [249, 115, 22],      # orange
+    "light_jacket": [13, 148, 136],  # teal
+    "heavy_jacket": [37, 99, 235],   # blue
 }
 WEATHER_WORD = {"rain": "🌧️ rain likely", "fog": "🌫️ fog", "wind": "💨 windy", "cloud": "☁️ cloudy", "sun": "☀️ sunny"}
 FONT = "'Inter, Helvetica Neue, Arial, sans-serif'"
@@ -68,7 +68,7 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
 
     chosen = {g["name"] for g in glows}
     labels = [{"name": n, "position": [p["lon"], p["lat"]],
-               "color": [255, 255, 255, 235] if n in chosen else [156, 163, 175, 170]}
+               "color": [30, 27, 75, 255] if n in chosen else [71, 85, 105, 210]}
               for n, p in NEIGHBORHOODS.items()]
 
     deck_layers = [
@@ -76,14 +76,14 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
         *[pdk.Layer("ScatterplotLayer", glows, get_position="position", radius_units="'meters'",
                     get_radius=r, get_fill_color=f"[color[0], color[1], color[2], {a}]",
                     pickable=(r == 700), stroked=False)
-          for r, a in ((700, 45), (450, 70), (250, 110), (110, 190))],
+          for r, a in ((700, 70), (450, 110), (250, 160), (110, 235))],
         # Every neighborhood's name, so the map reads at a glance. Yours are brighter.
         pdk.Layer("TextLayer", labels, get_position="position", get_text="name", get_size=12,
-                  get_color="color", font_family=FONT, character_set="'auto'", font_weight=500,
-                  outline_width=2, outline_color=[17, 24, 39], font_settings={"sdf": True}),
+                  get_color="color", font_family=FONT, character_set="'auto'", font_weight=800,
+                  outline_width=4, outline_color=[255, 255, 255], font_settings={"sdf": True}),
     ]
 
     tooltip = {"html": "<b>{name}</b><br/>{when}<br/>{details}<br/>{wear}",
                "style": {"backgroundColor": "#111827", "color": "white", "fontSize": "12px"}}
     return pdk.Deck(layers=deck_layers, views=[STATIC], initial_view_state=SF_VIEW,
-                    map_style="dark_no_labels", map_provider="carto", tooltip=tooltip, height=height)
+                    map_style="https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json", map_provider="carto", tooltip=tooltip, height=height)
