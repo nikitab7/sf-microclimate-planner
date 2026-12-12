@@ -18,7 +18,7 @@ from ui.layers import LAYERS, SHOES, icon, scale_html  # noqa: E402
 from ui.map import stop_map  # noqa: E402
 
 NAMES = sorted(NEIGHBORHOODS)
-AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
+AGREEMENT_COLOR = {"high": "green", "medium": "gray", "low": "orange"}
 
 st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wide")
 # The map is a static picture: hide its zoom and full-screen buttons and the drag (grab) cursor.
@@ -27,6 +27,10 @@ st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "{display:none !important}"
         "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
         "[data-testid='stDeckGlJsonChart']{border:1px solid #E6E8EF;border-radius:12px;overflow:hidden}</style>")
+# Serif for all text, labels and captions included (theme); sans-serif only inside the controls: inputs, dropdowns, buttons.
+SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+st.html(f"<style>input, button, [data-baseweb='select'] *, [data-baseweb='popover'] li,"
+        f"[data-testid='stBaseButton-primary'] p, [data-testid='stBaseButton-secondary'] p {{font-family: {SANS} !important}}</style>")
 
 
 # ---------- Input ----------
@@ -41,15 +45,17 @@ def default_stops() -> list[dict]:
 if "stops" not in st.session_state:
     st.session_state.stops = default_stops()
 
-demo = st.sidebar.toggle("Demo mode", help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live forecasts.")
-
-st.title("🌁 SF Microclimate Outfit Planner")
+c_title, c_demo = st.columns([5, 1], vertical_alignment="center")
+c_title.title("SF Outfit Planner")
+# Small switch in the corner; ?demo=1 in the URL turns it on (handy on stage).
+demo = c_demo.toggle("Demo", value=st.query_params.get("demo") == "1",
+                     help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live data.")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
 
 c_pick, c_map = st.columns([1, 1], gap="large")
 
-with c_pick:  # compact stop picker: one row per stop
+with c_pick, st.container(key="picker"):  # compact stop picker: one row per stop
     st.markdown("##### Where will you be today?")
     h0, h1, h2, h3, _ = st.columns([0.35, 3, 1.7, 1.7, 0.6])
     h1.caption("Place")
@@ -68,7 +74,7 @@ with c_pick:  # compact stop picker: one row per stop
             st.rerun()
 
     b1, b2 = st.columns(2)
-    if b1.button("➕ Add stop", width="stretch"):
+    if b1.button("Add stop", icon=":material/add:", width="stretch"):
         last_end = st.session_state.stops[-1]["end"]
         st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end,
                                        "end": time(min(last_end.hour + 2, 23))})
@@ -175,10 +181,13 @@ def _conditions_text(stop: dict, cond: dict | None, layer: dict | None) -> None:
         st.caption(f"Forecasts from {names}.")
 
 
-def outfit_section(outfit: dict) -> None:
+def outfit_section(res: dict) -> None:
+    outfit = res["outfit"]
     layer = LAYERS.get(outfit["layer"], outfit["layer"]).lower()
     shoes = SHOES.get(outfit["shoes"], outfit["shoes"]).lower()
-    st.subheader(f"Bring a {layer} and wear {shoes}")
+    c_head, c_btn = st.columns([5, 1], vertical_alignment="center")
+    c_head.subheader(f"Bring a {layer} and wear {shoes}")
+    recheck_section(res, c_btn)
     c_layer, c_shoes = st.columns([4, 3], gap="large")
     with c_layer:
         st.html(scale_html(LAYERS, outfit["layer"], "lighter", "warmer"))
@@ -200,17 +209,19 @@ def stop_layers(outfit: dict | None, stops: list[dict]) -> list[dict | None]:
             for i, s in enumerate(stops)]
 
 
-def recheck_section(res: dict) -> None:
-    """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit."""
-    c1, c2 = st.columns([1, 4], vertical_alignment="center")
-    clicked = c1.button("🔄 Re-check", disabled=res.get("snapshot") is None,
-                        help="Search again for what locals are reporting and flag anything that changes your outfit.")
+def recheck_section(res: dict, btn_col) -> None:
+    """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit.
+
+    The button sits beside the outfit heading; its status line and any changes go right under the heading."""
+    clicked = btn_col.button("Re-check", icon=":material/refresh:", type="primary", width="stretch",
+                             disabled=res.get("snapshot") is None,
+                             help="Search again for what locals are reporting and flag anything that changes your outfit.")
     if res.get("snapshot") is None:
-        c2.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
+        st.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
     elif res.get("recheck"):
-        c2.caption(f"Last checked {res['recheck']['checked_at'][-5:]} · {res['recheck']['new_results']} new results")
+        st.caption(f"Last checked {res['recheck']['checked_at'][-5:]} · {res['recheck']['new_results']} new results")
     else:
-        c2.caption(f"Local reports saved at {res['snapshot']['ran_at'][-5:]}. Re-check later to see what changed.")
+        st.caption(f"Local reports saved at {res['snapshot']['ran_at'][-5:]}. Re-check later to see what changed.")
 
     if clicked:
         with st.spinner("Searching for new local reports…"):
@@ -257,8 +268,10 @@ if submitted and not errors:
     res = {"stops": stops, "raw": [dict(s) for s in st.session_state.stops], "demo": demo,
            "outfit": None, "snapshot": None, "recheck": None, "error": None}
 
+    # Progress goes right under the Plan button (top of the page), open, so the live searches are visible.
+    with c_pick:
+        status = st.status("Planning your outfit…", expanded=True)
     st.divider()
-    status = st.status("Planning your outfit…", expanded=False)
     with status:
         st.write("Fetching forecasts…")
     res["conditions"] = []
@@ -293,13 +306,23 @@ if submitted and not errors:
     st.session_state.result = res
     st.rerun()  # draw the finished page from session state (outfit on top)
 
+if res and res["outfit"] and not submitted:
+    # The full outfit is below the map; show the answer up top too, where the progress box just was.
+    o = res["outfit"]
+    with c_pick:
+        st.html(f"<div style='display:flex;align-items:center;gap:14px;margin-top:8px;padding:12px 16px;"
+                f"border:1px solid #E6E8EF;border-radius:12px;background:rgba(79,70,229,0.05)'>"
+                f"{icon(o['layer'], 44)}{icon(o['shoes'], 44)}"
+                f"<div><div style='font-weight:600'>Bring a {LAYERS.get(o['layer'], o['layer']).lower()} "
+                f"and wear {SHOES.get(o['shoes'], o['shoes']).lower()}</div>"
+                f"<div style='color:#6B7280;font-size:0.9rem'>Why, and each stop, below ↓</div></div></div>")
+
 if res:
     st.divider()
     if res["error"]:
         st.error(res["error"])
     if res["outfit"]:
-        outfit_section(res["outfit"])
-        recheck_section(res)
+        outfit_section(res)
 
     st.subheader("Conditions")
     for raw, cond, layer in zip(res["raw"], res["conditions"], stop_layers(res["outfit"], res["stops"])):

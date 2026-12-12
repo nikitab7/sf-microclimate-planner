@@ -40,13 +40,15 @@ _SHAPES = {
       <path d="M12 14 L32 14 M18 20 L28 20 M18 26 L28 26 M18 32 L29 32 M54 52 L54 59 M44 52 L44 59 M34 52 L34 59" fill="none"/>""",
 }
 
-ACCENT = "#2563eb"
-MUTED = "#9ca3af"
+ACCENT = "#4F46E5"  # matches primaryColor in .streamlit/config.toml
+MUTED = "#A0A6B4"
+ACCENT_SOFT = "rgba(79,70,229,0.12)"
+ACCENT_BG = "rgba(79,70,229,0.05)"
 
 
 def svg(key: str, size: int = 56, active: bool = True) -> str:
     stroke = ACCENT if active else MUTED
-    fill = "rgba(37,99,235,0.15)" if active else "none"
+    fill = ACCENT_SOFT if active else "none"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}" '
             f'fill="{fill}" stroke="{stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'
             f'{_SHAPES[key]}</svg>')
@@ -67,7 +69,7 @@ def scale_html(options: dict[str, str], chosen: str, left: str, right: str) -> s
     cells = []
     for key, name in options.items():
         on = key == chosen
-        style = (f"border:2px solid {ACCENT};background:rgba(37,99,235,0.06);" if on
+        style = (f"border:1.5px solid {ACCENT};background:{ACCENT_BG};" if on
                  else "border:2px solid transparent;opacity:0.55;")
         weight = "700" if on else "400"
         cells.append(f'<div style="flex:1;text-align:center;padding:10px 4px;border-radius:12px;{style}">'
