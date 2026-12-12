@@ -1,0 +1,17 @@
+{
+  "_note": "MOCK DATA. Hand-written plan_outfit() output for the demo day (Mission 9-5, Outer Sunset 6-10pm, fog).",
+  "summary": "Mild and sunny in the Mission, then cold, windy and foggy at Ocean Beach tonight. Dress in layers you can carry.",
+  "items": [
+    {"item": "T-shirt or light long-sleeve", "reason": "Mission will be about 60°F and sunny through the afternoon.", "stop": "Mission", "time": "09:00-17:00"},
+    {"item": "Fleece or warm sweater", "reason": "Outer Sunset drops to 52-55°F after 6pm and feels like the mid-40s.", "stop": "Outer Sunset", "time": "18:00-22:00"},
+    {"item": "Windbreaker with a hood", "reason": "Winds of 14-21 mph at Ocean Beach, and locals report fog already rolling in.", "stop": "Outer Sunset", "time": "18:00-22:00"},
+    {"item": "Long pants", "reason": "Wind chill near the beach makes shorts uncomfortable after sunset.", "stop": "Outer Sunset", "time": "18:00-22:00"},
+    {"item": "Sunglasses", "reason": "Clear skies in the Mission until late afternoon.", "stop": "Mission", "time": "09:00-17:00"}
+  ],
+  "sources": [
+    {"kind": "forecast", "name": "Open-Meteo (GFS, ECMWF, HRRR)", "url": "https://open-meteo.com/"},
+    {"kind": "forecast", "name": "NWS forecast", "url": "https://www.weather.gov/"},
+    {"kind": "local_report", "name": "Karl the Fog (mock)", "url": "https://example.com/mock-post-2"},
+    {"kind": "local_report", "name": "r/sanfrancisco (mock)", "url": "https://example.com/mock-post-3"}
+  ]
+}

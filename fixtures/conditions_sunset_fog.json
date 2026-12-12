@@ -1,0 +1,64 @@
+{
+  "_note": "MOCK DATA. Hand-written for the demo day: Mission 9-5, Outer Sunset 6-10pm, fog. Shape of get_conditions() output, one entry per stop.",
+  "stops": [
+    {
+      "neighborhood": "Mission",
+      "lat": 37.7599,
+      "lon": -122.4148,
+      "start": "2026-12-14T09:00",
+      "end": "2026-12-14T17:00",
+      "forecasts": {
+        "sources": [
+          {"source": "open-meteo/gfs",   "temp_f": 59, "feels_like_f": 57, "wind_mph": 8,  "cloud_cover_pct": 30, "rain_chance_pct": 5, "fog": false},
+          {"source": "open-meteo/ecmwf", "temp_f": 61, "feels_like_f": 60, "wind_mph": 7,  "cloud_cover_pct": 20, "rain_chance_pct": 5, "fog": false},
+          {"source": "open-meteo/hrrr",  "temp_f": 58, "feels_like_f": 56, "wind_mph": 10, "cloud_cover_pct": 45, "rain_chance_pct": 0, "fog": false},
+          {"source": "nws",              "temp_f": 60, "feels_like_f": 59, "wind_mph": 9,  "cloud_cover_pct": 25, "rain_chance_pct": 5, "fog": false}
+        ],
+        "aggregate": {
+          "temp_f": {"min": 58, "max": 61},
+          "feels_like_f": {"min": 56, "max": 60},
+          "wind_mph": {"min": 7, "max": 10},
+          "cloud_cover_pct": {"min": 20, "max": 45},
+          "rain_chance_pct": {"min": 0, "max": 5},
+          "fog": false,
+          "agreement": "high",
+          "summary": "Mostly sunny and mild; forecasts agree."
+        }
+      },
+      "local_reports": [
+        {"source": "weather_station", "name": "MOCK-STATION-MISSION-1", "time": "2026-12-14T08:45", "temp_f": 57, "wind_mph": 6, "text": null, "url": null},
+        {"source": "social", "name": "r/sanfrancisco", "time": "2026-12-14T08:20", "temp_f": null, "wind_mph": null, "text": "Already sunny in the Mission, fog sitting over Twin Peaks.", "url": "https://example.com/mock-post-1"}
+      ]
+    },
+    {
+      "neighborhood": "Outer Sunset",
+      "lat": 37.7549,
+      "lon": -122.5048,
+      "start": "2026-12-14T18:00",
+      "end": "2026-12-14T22:00",
+      "forecasts": {
+        "sources": [
+          {"source": "open-meteo/gfs",   "temp_f": 53, "feels_like_f": 47, "wind_mph": 18, "cloud_cover_pct": 90,  "rain_chance_pct": 10, "fog": true},
+          {"source": "open-meteo/ecmwf", "temp_f": 55, "feels_like_f": 50, "wind_mph": 14, "cloud_cover_pct": 60,  "rain_chance_pct": 5,  "fog": false},
+          {"source": "open-meteo/hrrr",  "temp_f": 52, "feels_like_f": 45, "wind_mph": 21, "cloud_cover_pct": 100, "rain_chance_pct": 15, "fog": true},
+          {"source": "nws",              "temp_f": 54, "feels_like_f": 48, "wind_mph": 17, "cloud_cover_pct": 85,  "rain_chance_pct": 10, "fog": true}
+        ],
+        "aggregate": {
+          "temp_f": {"min": 52, "max": 55},
+          "feels_like_f": {"min": 45, "max": 50},
+          "wind_mph": {"min": 14, "max": 21},
+          "cloud_cover_pct": {"min": 60, "max": 100},
+          "rain_chance_pct": {"min": 5, "max": 15},
+          "fog": true,
+          "agreement": "low",
+          "summary": "Cold and windy; forecasts disagree on whether fog rolls in by evening."
+        }
+      },
+      "local_reports": [
+        {"source": "weather_station", "name": "MOCK-STATION-OCEAN-BEACH", "time": "2026-12-14T16:30", "temp_f": 54, "wind_mph": 19, "text": null, "url": null},
+        {"source": "social", "name": "Karl the Fog", "time": "2026-12-14T16:10", "temp_f": null, "wind_mph": null, "text": "Rolling in over Ocean Beach early today.", "url": "https://example.com/mock-post-2"},
+        {"source": "social", "name": "r/sanfrancisco", "time": "2026-12-14T15:55", "temp_f": null, "wind_mph": null, "text": "Socked in at Judah & 45th, can't see the water.", "url": "https://example.com/mock-post-3"}
+      ]
+    }
+  ]
+}
