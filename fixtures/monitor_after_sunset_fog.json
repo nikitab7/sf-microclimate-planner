@@ -1,0 +1,24 @@
+{
+  "_note": "MOCK DATA. Demo-mode re-check at about 15:30: what the same searches return later. One new result matters (fog and drizzle early at Ocean Beach); one is noise (Mission still sunny).",
+  "ran_at": "2026-12-14T15:30",
+  "kind": "search",
+  "max_age_hours": 0,
+  "stops": [
+    {
+      "neighborhood": "Mission",
+      "query": "Mission San Francisco fog wind weather conditions",
+      "items": [
+        {"url": "https://example.com/mock-mission-morning", "title": "r/sanfrancisco: sunny Mission morning (mock)", "snippet": "Already sunny in the Mission, fog sitting over Twin Peaks.", "published_date": "2026-12-14T08:20"},
+        {"url": "https://example.com/mock-mission-afternoon", "title": "Dolores Park packed, 63 and sunny (mock)", "snippet": "Dolores Park is packed, 63 degrees and not a cloud. Light breeze.", "published_date": "2026-12-14T14:50"}
+      ]
+    },
+    {
+      "neighborhood": "Outer Sunset",
+      "query": "Outer Sunset San Francisco fog wind weather conditions",
+      "items": [
+        {"url": "https://example.com/mock-sunset-morning", "title": "Outer Sunset forecast: fog returns this evening (mock)", "snippet": "Clear at Ocean Beach this morning. Marine layer expected back after 8pm, breezy, low 50s.", "published_date": "2026-12-14T07:50"},
+        {"url": "https://example.com/mock-karl-early", "title": "Karl the Fog: I'm early today (mock)", "snippet": "Rolled into Ocean Beach at 3pm. Misty drizzle along the Great Highway, 52 and gusty. Bring a hood.", "published_date": "2026-12-14T15:10"}
+      ]
+    }
+  ]
+}
