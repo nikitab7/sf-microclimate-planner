@@ -57,7 +57,7 @@ def parse_stops(text: str, model: str = MODEL) -> list[dict]:
         max_tokens=1024,
         system=(
             "Extract the San Francisco stops from the user's plan, in order. Map each place to the closest "
-            "neighborhood in the allowed list (e.g. Financial District -> FiDi, Ocean Beach -> Outer Sunset, "
+            "neighborhood in the allowed list (e.g. Financial District -> FiDi, the Great Highway -> Ocean Beach, "
             "Haight-Ashbury -> Haight). Convert times to 24h HH:MM; '9-5' means 09:00-17:00, "
             "'6-10pm' means 18:00-22:00. If no time is given, guess a sensible window."
         ),
