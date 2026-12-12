@@ -26,8 +26,7 @@ st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "[data-testid='stDeckGlJsonChart'] [data-testid='stBaseButton-elementToolbar']"
         "{display:none !important}"
         "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
-        "[data-testid='stDeckGlJsonChart'] canvas:first-of-type{filter:saturate(2.2) brightness(1.03)}"
-        "[data-testid='stDeckGlJsonChart']{border:3px solid #1e1b4b;border-radius:18px;overflow:hidden}</style>")
+        "[data-testid='stDeckGlJsonChart']{border:1px solid #E6E8EF;border-radius:12px;overflow:hidden}</style>")
 
 
 # ---------- Input ----------

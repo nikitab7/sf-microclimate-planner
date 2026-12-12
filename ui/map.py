@@ -14,7 +14,11 @@ from ui.layers import LAYERS
 SF_VIEW = pdk.ViewState(latitude=37.7610, longitude=-122.4560, zoom=10.85, pitch=0)  # fits beside the sidebar
 STATIC = pdk.View(type="MapView", controller=False)
 
-GLOW = [168, 85, 247]  # purple, same for every stop
+GLOW = [79, 70, 229]  # indigo #4F46E5, the app's one accent color (icons, buttons)
+LABEL_CHOSEN = [31, 41, 55, 255]  # #1F2937, the app's text color
+LABEL_OTHER = [100, 116, 139, 200]  # slate gray
+# Nudge labels that sit on top of each other at this zoom (pixels: right, down).
+LABEL_OFFSET = {"FiDi": [16, 9], "Chinatown": [-22, -7], "Potrero Hill": [8, 13], "Dogpatch": [22, -6]}
 WEATHER_WORD = {"rain": "🌧️ rain likely", "fog": "🌫️ fog", "wind": "💨 windy", "cloud": "☁️ cloudy", "sun": "☀️ sunny"}
 FONT = "'Inter, Helvetica Neue, Arial, sans-serif'"
 
@@ -66,7 +70,7 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
 
     chosen = {g["name"] for g in glows}
     labels = [{"name": n, "position": [p["lon"], p["lat"]],
-               "color": [30, 27, 75, 255] if n in chosen else [71, 85, 105, 210]}
+               "color": LABEL_CHOSEN if n in chosen else LABEL_OTHER, "offset": LABEL_OFFSET.get(n, [0, 0])}
               for n, p in NEIGHBORHOODS.items()]
 
     deck_layers = [
@@ -77,11 +81,11 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
           for r, a in ((700, 70), (450, 110), (250, 160), (110, 235))],
         # Every neighborhood's name, so the map reads at a glance. Yours are brighter.
         pdk.Layer("TextLayer", labels, get_position="position", get_text="name", get_size=12,
-                  get_color="color", font_family=FONT, character_set="'auto'", font_weight=800,
+                  get_color="color", get_pixel_offset="offset", font_family=FONT, character_set="'auto'", font_weight=700,
                   outline_width=4, outline_color=[255, 255, 255], font_settings={"sdf": True}),
     ]
 
     tooltip = {"html": "<b>{name}</b><br/>{when}<br/>{details}<br/>{wear}",
-               "style": {"backgroundColor": "#111827", "color": "white", "fontSize": "12px"}}
+               "style": {"backgroundColor": "#1F2937", "color": "white", "fontSize": "12px", "borderRadius": "8px"}}
     return pdk.Deck(layers=deck_layers, views=[STATIC], initial_view_state=SF_VIEW,
                     map_style="https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json", map_provider="carto", tooltip=tooltip, height=height)
