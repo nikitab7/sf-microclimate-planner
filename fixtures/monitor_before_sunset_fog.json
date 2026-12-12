@@ -1,0 +1,22 @@
+{
+  "_note": "MOCK DATA. Demo-mode baseline: what the web said about each stop at 08:30, when the outfit was planned. Shape of agent.monitor.take_snapshot().",
+  "ran_at": "2026-12-14T08:30",
+  "kind": "search",
+  "max_age_hours": 0,
+  "stops": [
+    {
+      "neighborhood": "Mission",
+      "query": "Mission San Francisco fog wind weather conditions",
+      "items": [
+        {"url": "https://example.com/mock-mission-morning", "title": "r/sanfrancisco: sunny Mission morning (mock)", "snippet": "Already sunny in the Mission, fog sitting over Twin Peaks.", "published_date": "2026-12-14T08:20"}
+      ]
+    },
+    {
+      "neighborhood": "Outer Sunset",
+      "query": "Outer Sunset San Francisco fog wind weather conditions",
+      "items": [
+        {"url": "https://example.com/mock-sunset-morning", "title": "Outer Sunset forecast: fog returns this evening (mock)", "snippet": "Clear at Ocean Beach this morning. Marine layer expected back after 8pm, breezy, low 50s.", "published_date": "2026-12-14T07:50"}
+      ]
+    }
+  ]
+}
