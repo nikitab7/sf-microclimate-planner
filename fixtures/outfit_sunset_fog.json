@@ -1,17 +1,43 @@
 {
-  "_note": "MOCK DATA. Hand-written plan_outfit() output for the demo day (Mission 9-5, Outer Sunset 6-10pm, fog).",
-  "summary": "Mild and sunny in the Mission, then cold, windy and foggy at Ocean Beach tonight. Dress in layers you can carry.",
-  "items": [
-    {"item": "T-shirt or light long-sleeve", "reason": "Mission will be about 60°F and sunny through the afternoon.", "stop": "Mission", "time": "09:00-17:00"},
-    {"item": "Fleece or warm sweater", "reason": "Outer Sunset drops to 52-55°F after 6pm and feels like the mid-40s.", "stop": "Outer Sunset", "time": "18:00-22:00"},
-    {"item": "Windbreaker with a hood", "reason": "Winds of 14-21 mph at Ocean Beach, and locals report fog already rolling in.", "stop": "Outer Sunset", "time": "18:00-22:00"},
-    {"item": "Long pants", "reason": "Wind chill near the beach makes shorts uncomfortable after sunset.", "stop": "Outer Sunset", "time": "18:00-22:00"},
-    {"item": "Sunglasses", "reason": "Clear skies in the Mission until late afternoon.", "stop": "Mission", "time": "09:00-17:00"}
+  "_note": "MOCK DATA. Hand-written plan_outfit() output for the demo day (Mission 9-5, Outer Sunset 6-10pm, fog). layer is one of: tshirt, sweater, light_jacket, heavy_jacket; the day's layer is the warmest any stop needs. shoes is one of: sandals, sneakers, waterproof_boots, for the whole day.",
+  "layer": "heavy_jacket",
+  "reason": "Outer Sunset feels like 45–50°F tonight with 14–21 mph wind, and locals say the fog is already rolling in. You'll carry it through the mild Mission afternoon.",
+  "shoes": "sneakers",
+  "shoes_reason": "Dry all day: rain chance stays at 15% or less, even at Ocean Beach.",
+  "stops": [
+    {
+      "stop": "Mission",
+      "time": "09:00-17:00",
+      "layer": "sweater",
+      "reason": "About 60°F and sunny; a sweater covers the cooler morning."
+    },
+    {
+      "stop": "Outer Sunset",
+      "time": "18:00-22:00",
+      "layer": "heavy_jacket",
+      "reason": "Feels like the mid-40s with strong wind and fog."
+    }
   ],
   "sources": [
-    {"kind": "forecast", "name": "Open-Meteo (GFS, ECMWF, HRRR)", "url": "https://open-meteo.com/"},
-    {"kind": "forecast", "name": "NWS forecast", "url": "https://www.weather.gov/"},
-    {"kind": "local_report", "name": "Karl the Fog (mock)", "url": "https://example.com/mock-post-2"},
-    {"kind": "local_report", "name": "r/sanfrancisco (mock)", "url": "https://example.com/mock-post-3"}
+    {
+      "kind": "forecast",
+      "name": "Open-Meteo (GFS, ECMWF, HRRR)",
+      "url": "https://open-meteo.com/"
+    },
+    {
+      "kind": "forecast",
+      "name": "NWS forecast",
+      "url": "https://www.weather.gov/"
+    },
+    {
+      "kind": "local_report",
+      "name": "Karl the Fog (mock)",
+      "url": "https://example.com/mock-post-2"
+    },
+    {
+      "kind": "local_report",
+      "name": "r/sanfrancisco (mock)",
+      "url": "https://example.com/mock-post-3"
+    }
   ]
 }

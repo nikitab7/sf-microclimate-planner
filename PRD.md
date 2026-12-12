@@ -15,7 +15,9 @@ Someone in SF planning their day, often moving between neighborhoods
    - **Aggregated forecasts:** several forecast models for the same spot, combined into one range.
      Where they disagree (e.g. when the fog clears), that uncertainty is itself a reason to bring a layer.
    - **Reported by locals:** what people nearby are observing right now or today (weather stations, social posts).
-3. Claude researches with Tavily and recommends **one outfit for the whole day**, with a short reason per item.
+3. Claude researches with Tavily and recommends **one layer and one pair of shoes for the whole day**
+   (layer: sweater, light jacket or heavy jacket, T-shirt only on hot days; shoes: sneakers, waterproof boots, or sandals
+   when hot and dry), each with a short reason.
    > "Bring a windbreaker: Ocean Beach will be 54°F with 20mph wind by 7pm."
    > "Forecasts say the fog clears by noon, but locals report it's still socked in at Ocean Beach: bring the fleece."
 
@@ -43,10 +45,23 @@ Weather APIs give numbers; Tavily adds local context the model can explain.
   ("still foggy at Ocean Beach", "sunny in the Mission"), labelled as local reports, not forecasts.
 - **Local happenings:** events, closures, Karl the Fog chatter ("Bay to Breakers today, it's breezy in GGP").
 - **Hazard context:** news on smoke, heat or storms (see Stretch 1).
+- **Monitor (local reports kept fresh):** a shared Tavily search per neighborhood (or per area, e.g. west/east side),
+  rerun every ~30 min with `max_age_hours` matching, saving new results to a shared store. New URLs are new local reports,
+  shown in-app as "new report 12 min ago". It watches *SF*, not users, so it needs **no accounts**: every visitor reads the
+  same store. Refresh on page load when the store is older than 30 min; during the demo, a loop script
+  (`uv run python monitor.py`) keeps it warm so judges never wait. An extract monitor on the NWS forecast discussion page
+  flags when forecasters update fog timing. Watch Tavily usage: grouping neighborhoods keeps searches per day low.
+- **List (optional, setup time):** build a de-duplicated table of local sources per neighborhood (subreddits, fog accounts,
+  neighborhood news sites) to point the monitor searches at.
 - **The agent decides what to search:** Claude gets `tavily_search` / `tavily_extract` as tools (already wired up in the starter) and chooses what to look up from the weather data, instead of us hard-coding searches.
 
 ## Output
-A generic clothing list (not the user's own wardrobe), grouped by item, each with a one-line reason tied to a specific stop and time.
+One layer for the day, picked from four levels: **T-shirt, sweater, light jacket, heavy jacket**. It is the warmest
+layer any stop needs, with a short reason tied to a specific stop and time. Each stop also shows the layer it alone would need.
+Shoes are picked for the whole day from **sandals, sneakers, waterproof boots** (boots if rain is likely at any stop;
+sandals only if every stop is hot and dry).
+Shown visually as two rows of icons (layers, shoes) with the picks highlighted. No pants or accessories: in SF the
+question is which layer to bring.
 
 ## Stack
 - Python + uv (this starter)
@@ -62,7 +77,9 @@ Two people work in parallel against shared fixtures, so neither waits on the oth
 1. **Agree on two contracts:**
    - `get_conditions(neighborhood, start, end) -> dict`: returns `forecasts` (per source, plus the aggregated range and
      agreement) and `local_reports` (each with source, time and text/values), kept as separate keys. Built by A, used by B.
-   - `plan_outfit(stops) -> dict`: returns a list of `{item, reason, stop, time}` plus the sources used. Built by B, used by A's UI.
+   - `plan_outfit(stops) -> dict`: returns `layer` (one of `tshirt`, `sweater`, `light_jacket`, `heavy_jacket`), `reason`,
+     `shoes` (one of `sandals`, `sneakers`, `waterproof_boots`), `shoes_reason`,
+     `stops` (a list of `{stop, time, layer, reason}`, in the same order as the input) and `sources`. Built by B, used by A's UI.
 2. **Write one hand-made fixture for each**, e.g. `fixtures/conditions_sunset_fog.json` and `fixtures/outfit_sunset_fog.json`,
    using the demo day (Mission 9–5, Outer Sunset 6–10pm, fog).
 3. **Agree on neighborhood names**, so both sides use the same strings (e.g. `"Outer Sunset"`).
@@ -72,13 +89,15 @@ Two people work in parallel against shared fixtures, so neither waits on the oth
 - Open-Meteo (several models) + NWS forecasts per stop/time window.
 - Aggregation: range across forecasts and how much they agree.
 - Weather-station reports (check API access on day 1; drop if unavailable).
+- Tavily monitor for local reports (refresh on page load + demo loop script), feeding `get_conditions().local_reports`.
 - Streamlit UI: input, a card per stop with "forecast" vs "reported by locals", and the outfit list. Built against
   `fixtures/outfit_*.json` until the agent is ready.
 - Stretch: hazard banner (NWS alerts, air quality) and demo mode.
 
 ### Person B: agent + Tavily (`agent/`)
 - Claude loop based on `quickstart/claude.py`, fed from `fixtures/conditions_*.json`.
-- Tavily searches for local reports and context (social posts, NWS forecast discussion, local events); Claude decides what to search.
+- Tavily searches for context at question time (NWS forecast discussion, local events, anything the monitor missed);
+  Claude decides what to search.
 - Prompt: the conflict rule (local reports win for now, forecasts for later), labelling, and a stop-specific reason per item.
 - Parsing free-text input into stops (if we choose text over dropdowns).
 - Test how fresh Tavily's results are: does it find posts from the last few hours?
@@ -94,7 +113,7 @@ Two people work in parallel against shared fixtures, so neither waits on the oth
    atmospheric river/flood watch, high wind, king tides.
    - Alerts come from **official sources only**, shown as written: NWS `api.weather.gov/alerts/active?point={lat},{lon}` (free, no key)
      and the Open-Meteo Air Quality API. Tavily adds context; Claude turns it into what to carry. Claude never makes up an alert.
-   - In-app banner, not push notifications (no accounts or background jobs).
+   - In-app banner, not push notifications (no accounts). Refreshed with the monitor, not a separate job.
 2. **Demo mode.** A saved hazard day (e.g. a smoke day) so the banner can be shown even if demo-day weather is fine.
 
 ## Out of scope
