@@ -27,10 +27,10 @@ st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "{display:none !important}"
         "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
         "[data-testid='stDeckGlJsonChart']{border:1px solid #E6E8EF;border-radius:12px;overflow:hidden}</style>")
-# Serif for headings and reading text (theme); sans-serif for the form: inputs, dropdowns, buttons, toggle, form labels.
+# Serif for all text, labels and captions included (theme); sans-serif only inside the controls: inputs, dropdowns, buttons.
 SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 st.html(f"<style>input, button, [data-baseweb='select'] *, [data-baseweb='popover'] li,"
-        f"[data-testid='stCheckbox'] p, .st-key-picker p {{font-family: {SANS} !important}}</style>")
+        f"[data-testid='stBaseButton-primary'] p, [data-testid='stBaseButton-secondary'] p {{font-family: {SANS} !important}}</style>")
 
 
 # ---------- Input ----------
@@ -263,8 +263,10 @@ if submitted and not errors:
     res = {"stops": stops, "raw": [dict(s) for s in st.session_state.stops], "demo": demo,
            "outfit": None, "snapshot": None, "recheck": None, "error": None}
 
+    # Progress goes right under the Plan button (top of the page), open, so the live searches are visible.
+    with c_pick:
+        status = st.status("Planning your outfit…", expanded=True)
     st.divider()
-    status = st.status("Planning your outfit…", expanded=False)
     with status:
         st.write("Fetching forecasts…")
     res["conditions"] = []
@@ -298,6 +300,17 @@ if submitted and not errors:
             res["snapshot_error"] = f"{type(e).__name__}: {e}"
     st.session_state.result = res
     st.rerun()  # draw the finished page from session state (outfit on top)
+
+if res and res["outfit"] and not submitted:
+    # The full outfit is below the map; show the answer up top too, where the progress box just was.
+    o = res["outfit"]
+    with c_pick:
+        st.html(f"<div style='display:flex;align-items:center;gap:14px;margin-top:8px;padding:12px 16px;"
+                f"border:1px solid #E6E8EF;border-radius:12px;background:rgba(79,70,229,0.05)'>"
+                f"{icon(o['layer'], 44)}{icon(o['shoes'], 44)}"
+                f"<div><div style='font-weight:600'>Bring a {LAYERS.get(o['layer'], o['layer']).lower()} "
+                f"and wear {SHOES.get(o['shoes'], o['shoes']).lower()}</div>"
+                f"<div style='color:#6B7280;font-size:0.9rem'>Why, and each stop, below ↓</div></div></div>")
 
 if res:
     st.divider()
