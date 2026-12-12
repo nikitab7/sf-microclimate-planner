@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from anthropic import Anthropic
@@ -40,6 +41,7 @@ except ImportError:  # run as a script
 
 MODEL = "claude-sonnet-5-5"
 MAX_TURNS = 8
+EFFORT = "medium"  # Sonnet 5.5 default is high; the final answer was ~12 s of a ~20 s run
 LAYERS = ["tshirt", "sweater", "light_jacket", "heavy_jacket"]  # coldest-ready last
 SHOES = ["sandals", "sneakers", "waterproof_boots"]
 
@@ -70,7 +72,7 @@ Rules:
 - When forecasts disagree, treat that uncertainty as a reason to go one layer warmer, and say so.
 - Keep forecasts and local reports visibly separate in reasons ("forecasts say..." vs "locals report...").
 - Never invent weather alerts. Only mention an alert if an official source (NWS) says it.
-- Every reason is one or two short sentences tied to a specific stop and time, with a concrete number when you have one.
+- Every reason is ONE short sentence (under 25 words) tied to a specific stop and time, with a concrete number when you have one.
   Example: "Outer Sunset feels like 45-50°F tonight with 14-21 mph wind, and locals say the fog is already rolling in."
 - "stops" lists every input stop, in the same order, with "stop" set to the neighborhood name and "time" as "HH:MM-HH:MM".
 
@@ -158,7 +160,7 @@ def final_text(response) -> str:
 
 def _run_tavily(tavily: TavilyClient, name: str, args: dict) -> dict:
     if name == "tavily_search":
-        kwargs: dict = {"query": args["query"], "search_depth": "advanced", "max_results": 5}
+        kwargs: dict = {"query": args["query"], "search_depth": "basic", "max_results": 5}  # basic: faster, 1 credit
         for key in ("time_range", "include_domains"):
             if args.get(key):
                 kwargs[key] = args[key]
@@ -220,7 +222,9 @@ def plan_outfit(
             tools=TAVILY_TOOLS,  # keep tools on every turn: the history contains tool calls
             # Last turn: no more searching, answer now. ("none" is allowed; forcing a tool is not.)
             **({"tool_choice": {"type": "none"}} if last else {}),
-            output_config={"format": {"type": "json_schema", "schema": OUTFIT_SCHEMA}},
+            # medium effort: less thinking before the final answer (the slowest step). Compared on one run only:
+            # high picked heavy_jacket, medium light_jacket for feels-like 43-47°F. Check more days before the demo.
+            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": OUTFIT_SCHEMA}},
         )
         tool_uses = [b for b in response.content if b.type == "tool_use"]
 
@@ -230,14 +234,19 @@ def plan_outfit(
             return result
 
         messages.append({"role": "assistant", "content": response.content})
-        results = []
-        for b in tool_uses:
+        for b in tool_uses:  # emit here, on the caller's thread (the UI writes these to the page)
             emit("tool", {"name": b.name, "input": b.input})
+
+        def run(b) -> dict:
             try:
                 out = _run_tavily(tavily, b.name, b.input)
             except Exception as exc:  # a failed search shouldn't kill the plan
                 out = {"error": f"{type(exc).__name__}: {exc}"}
-            results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out)})
+            return {"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out)}
+
+        # Claude asks for independent searches in one turn: run them at the same time, keep their order.
+        with ThreadPoolExecutor(max_workers=len(tool_uses)) as pool:
+            results = list(pool.map(run, tool_uses))
         messages.append({"role": "user", "content": results})
 
     raise RuntimeError("Agent did not return an outfit.")

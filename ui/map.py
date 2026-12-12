@@ -11,7 +11,7 @@ from data.neighborhoods import NEIGHBORHOODS
 from ui.layers import LAYERS
 
 # Fixed view of the whole city. The map can't be dragged or zoomed.
-SF_VIEW = pdk.ViewState(latitude=37.7625, longitude=-122.4525, zoom=11.35, pitch=0)
+SF_VIEW = pdk.ViewState(latitude=37.7610, longitude=-122.4560, zoom=10.85, pitch=0)  # fits beside the sidebar
 STATIC = pdk.View(type="MapView", controller=False)
 
 GLOW = [168, 85, 247]  # purple, same for every stop
@@ -24,13 +24,14 @@ def weather_kind(cond: dict | None) -> str | None:
     if not cond:
         return None
     agg = cond["forecasts"]["aggregate"]
-    if agg["rain_chance_pct"]["max"] >= 40:
+    top = lambda key: (agg.get(key) or {}).get("max") or 0  # live fields can be empty
+    if top("rain_chance_pct") >= 40:
         return "rain"
-    if agg["fog"]:
+    if agg.get("fog"):
         return "fog"
-    if agg["wind_mph"]["max"] >= 15:
+    if top("wind_mph") >= 15:
         return "wind"
-    if agg["cloud_cover_pct"]["max"] >= 60:
+    if top("cloud_cover_pct") >= 60:
         return "cloud"
     return "sun"
 
@@ -38,8 +39,12 @@ def weather_kind(cond: dict | None) -> str | None:
 def _feels(cond: dict | None) -> str:
     if not cond:
         return ""
-    t = cond["forecasts"]["aggregate"]["feels_like_f"]
-    return f"feels {t['min']}°" if t["min"] == t["max"] else f"feels {t['min']}–{t['max']}°"
+    agg = cond["forecasts"]["aggregate"]
+    t = agg.get("feels_like_f") or agg.get("temp_f")
+    if not t:
+        return ""
+    word = "feels" if agg.get("feels_like_f") else "about"
+    return f"{word} {t['min']}°" if t["min"] == t["max"] else f"{word} {t['min']}–{t['max']}°"
 
 
 def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
