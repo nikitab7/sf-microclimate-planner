@@ -4,6 +4,7 @@ Run from the repo root:  uv run streamlit run ui/app.py
 """
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so `data` and `fixtures` import
 
 from data.neighborhoods import NEIGHBORHOODS  # noqa: E402
-from ui.backend import get_conditions, plan_outfit  # noqa: E402
+from ui.backend import get_conditions, plan_outfit, take_snapshot, what_changed  # noqa: E402
 from ui.layers import LAYERS, SHOES, icon, scale_html  # noqa: E402
 
 NAMES = sorted(NEIGHBORHOODS)
@@ -32,6 +33,8 @@ def default_stops() -> list[dict]:
 
 if "stops" not in st.session_state:
     st.session_state.stops = default_stops()
+
+demo = st.sidebar.toggle("Demo mode", help="Use the saved fog day (Mission 9–5, Outer Sunset 6–10pm) instead of live forecasts.")
 
 st.title("🌁 SF Microclimate Outfit Planner")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
@@ -92,6 +95,32 @@ def conditions_row(stop: dict, cond: dict | None, layer: dict | None) -> None:
         _conditions_text(stop, cond, layer)
 
 
+SOURCE_NAMES = {"open-meteo/gfs": "GFS", "open-meteo/ecmwf": "ECMWF", "open-meteo/hrrr": "HRRR",
+                "nws": "the National Weather Service"}
+
+
+def forecast_story(sources: list[dict]) -> list[str]:
+    """Two or three plain sentences about what the forecasts say and where they differ, instead of a table."""
+    n = len(sources)
+    temps = sorted((s["temp_f"], SOURCE_NAMES.get(s["source"], s["source"]))
+                   for s in sources if s.get("temp_f") is not None)
+    lines = []
+    if temps:
+        (lo, lo_src), (hi, hi_src) = temps[0], temps[-1]
+        lines.append(f"All {n} forecasts agree it'll be about {lo}°F at its coldest." if hi - lo <= 2 else
+                     f"Coldest point: {lo}°F ({lo_src}) to {hi}°F ({hi_src}), depending on the forecast.")
+    fog = sum(s["fog"] for s in sources)
+    lines.append("No forecast expects fog." if fog == 0 else f"All {n} forecasts expect fog." if fog == n
+                 else f"{fog} of {n} forecasts expect fog, so it could go either way.")
+    winds = [s["wind_mph"] for s in sources if s.get("wind_mph") is not None]
+    if winds and max(winds) >= 15:
+        lines.append(f"Windy: up to {max(winds)} mph.")
+    rain = [s["rain_chance_pct"] for s in sources if s.get("rain_chance_pct") is not None]
+    if rain and max(rain) >= 20:
+        lines.append(f"Up to a {max(rain)}% chance of rain.")
+    return lines
+
+
 def _conditions_text(stop: dict, cond: dict | None, layer: dict | None) -> None:
     label = f"**{stop['neighborhood']}** · {fmt_time(stop['start'])}–{fmt_time(stop['end'])}"
     if cond is None:
@@ -99,9 +128,11 @@ def _conditions_text(stop: dict, cond: dict | None, layer: dict | None) -> None:
         return
 
     agg = cond["forecasts"]["aggregate"]
-    facts = [fmt_range(agg["temp_f"], "°F") + f" (feels {fmt_range(agg['feels_like_f'], '°')})",
-             f"wind {fmt_range(agg['wind_mph'], ' mph')}"]
-    if agg["rain_chance_pct"]["max"] >= 20:
+    facts = [fmt_range(agg["temp_f"], "°F")
+             + (f" (feels {fmt_range(agg['feels_like_f'], '°')})" if agg.get("feels_like_f") else "")]
+    if agg.get("wind_mph"):
+        facts.append(f"wind {fmt_range(agg['wind_mph'], ' mph')}")
+    if (agg.get("rain_chance_pct") or {}).get("max", 0) >= 20:
         facts.append(f"rain {fmt_range(agg['rain_chance_pct'], '%')}")
     if agg["fog"]:
         facts.append("🌫️ fog")
@@ -118,13 +149,12 @@ def _conditions_text(stop: dict, cond: dict | None, layer: dict | None) -> None:
         latest = next((r for r in reports if r["source"] != "weather_station"), reports[0])
         st.caption("Locals: " + local_report_line(latest))
     with st.expander("Details"):
-        st.markdown(agg["summary"])
-        st.dataframe(cond["forecasts"]["sources"], hide_index=True, width="stretch")
-        st.markdown("**Reported by locals**")
-        for r in reports or []:
-            st.markdown(local_report_line(r))
-        if not reports:
-            st.caption("No local reports yet.")
+        st.markdown("\n".join(f"- {line}" for line in forecast_story(cond["forecasts"]["sources"])))
+        if reports:
+            st.markdown("**Reported by locals**  \n" + "  \n".join(local_report_line(r) for r in reports))
+        names = ", ".join(dict.fromkeys(SOURCE_NAMES.get(s["source"], s["source"])
+                                        for s in cond["forecasts"]["sources"]))
+        st.caption(f"Forecasts from {names}.")
 
 
 def outfit_section(outfit: dict) -> None:
@@ -152,28 +182,93 @@ def stop_layers(outfit: dict | None, stops: list[dict]) -> list[dict | None]:
             for i, s in enumerate(stops)]
 
 
+def recheck_section(res: dict) -> None:
+    """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit."""
+    c1, c2 = st.columns([1, 4], vertical_alignment="center")
+    clicked = c1.button("🔄 Re-check", disabled=res.get("snapshot") is None,
+                        help="Search again for what locals are reporting and flag anything that changes your outfit.")
+    if res.get("snapshot") is None:
+        c2.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
+    elif res.get("recheck"):
+        c2.caption(f"Last checked {res['recheck']['checked_at'][-5:]} · {res['recheck']['new_results']} new results")
+    else:
+        c2.caption(f"Local reports saved at {res['snapshot']['ran_at'][-5:]}. Re-check later to see what changed.")
+
+    if clicked:
+        with st.spinner("Searching for new local reports…"):
+            try:
+                result = what_changed(res["outfit"], res["snapshot"], res["stops"], demo=res["demo"])
+            except Exception as e:
+                st.error(f"Re-check failed: {e}")
+                return
+        res["recheck"] = result
+        res["snapshot"] = result["snapshot"]  # the next re-check compares against this one
+        st.rerun()
+
+    rc = res.get("recheck")
+    if rc and rc["changes"]:
+        for ch in rc["changes"]:
+            when = f", {ch['time']}" if ch.get("time") else ""
+            link = f" [↗]({ch['url']})" if ch.get("url") else ""
+            st.warning(f"**{ch['stop']}: {ch['headline']}**  \n{ch['outfit_change']}  \n"
+                       f"*{ch['source']}{when}*{link}", icon="⚠️")
+    elif rc:
+        st.success("Nothing new changes your outfit.", icon="✅")
+
+
 if submitted and not errors:
     stops = [{"neighborhood": s["neighborhood"], "start": iso(s["start"]), "end": iso(s["end"])}
              for s in st.session_state.stops]
+    res = {"stops": stops, "raw": [dict(s) for s in st.session_state.stops], "demo": demo,
+           "outfit": None, "snapshot": None, "recheck": None, "error": None}
 
     st.divider()
-    with st.spinner("Checking forecasts and local reports…"):
-        conditions = []
-        for stop in stops:
-            try:
-                conditions.append(get_conditions(stop["neighborhood"], stop["start"], stop["end"]))
-            except Exception:  # a failing stop shouldn't break the page
-                conditions.append(None)
+    status = st.status("Planning your outfit…", expanded=False)
+    with status:
+        st.write("Fetching forecasts…")
+    res["conditions"] = []
+    for stop in stops:
         try:
-            outfit = plan_outfit(stops)
+            res["conditions"].append(get_conditions(stop["neighborhood"], stop["start"], stop["end"], demo=demo))
+        except Exception:  # a failing stop shouldn't break the page
+            res["conditions"].append(None)
+
+    # Forecasts take well under a second; the agent takes ~10-20 s. Show the conditions now, the outfit when ready.
+    st.subheader("Conditions")
+    for raw, cond in zip(res["raw"], res["conditions"]):
+        conditions_row(raw, cond, None)
+
+    def on_event(kind: str, data: dict) -> None:
+        if kind == "tool":
+            arg = data["input"].get("query") or ", ".join(data["input"].get("urls", []))
+            status.write(f"🔎 {arg}")
+
+    status.update(label="Picking your outfit: Claude is checking what locals are saying…")
+    # The Re-check baseline doesn't depend on the plan, so its searches run alongside the agent.
+    with ThreadPoolExecutor(1) as pool:
+        snapshot_job = pool.submit(take_snapshot, stops, demo)
+        try:
+            res["outfit"] = plan_outfit(stops, res["conditions"], demo=demo, on_event=on_event)
         except Exception as e:
-            outfit = None
-            st.error(f"Couldn't plan an outfit: {e}")
-    if outfit:
-        outfit_section(outfit)
+            res["error"] = f"Couldn't plan an outfit: {e}"
+        try:
+            res["snapshot"] = snapshot_job.result()
+        except Exception as e:  # planning worked; only Re-check is unavailable
+            res["snapshot_error"] = f"{type(e).__name__}: {e}"
+    st.session_state.result = res
+    st.rerun()  # draw the finished page from session state (outfit on top)
+
+res = st.session_state.get("result")
+if res:
+    st.divider()
+    if res["error"]:
+        st.error(res["error"])
+    if res["outfit"]:
+        outfit_section(res["outfit"])
+        recheck_section(res)
 
     st.subheader("Conditions")
-    for raw, cond, layer in zip(st.session_state.stops, conditions, stop_layers(outfit, stops)):
+    for raw, cond, layer in zip(res["raw"], res["conditions"], stop_layers(res["outfit"], res["stops"])):
         conditions_row(raw, cond, layer)
 
 st.divider()
