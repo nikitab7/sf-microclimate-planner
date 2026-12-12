@@ -17,6 +17,7 @@ dependencies = [
     "ipykernel>=6.29",
     "streamlit>=1.68.0",
     "httpx>=0.28.1",
+    "pydeck>=0.9.4",
 ]
 
 [tool.uv]

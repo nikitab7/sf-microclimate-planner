@@ -15,11 +15,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so `data` and
 from data.neighborhoods import NEIGHBORHOODS  # noqa: E402
 from ui.backend import get_conditions, plan_outfit, take_snapshot, what_changed  # noqa: E402
 from ui.layers import LAYERS, SHOES, icon, scale_html  # noqa: E402
+from ui.map import stop_map  # noqa: E402
 
 NAMES = sorted(NEIGHBORHOODS)
 AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
 
 st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wide")
+# The map is a static picture: hide its zoom and full-screen buttons and the drag (grab) cursor.
+st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
+        "[data-testid='stDeckGlJsonChart'] [data-testid='stBaseButton-elementToolbar']"
+        "{display:none !important}"
+        "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
+        "[data-testid='stDeckGlJsonChart']{border:1px solid #E6E8EF;border-radius:12px;overflow:hidden}</style>")
 
 
 # ---------- Input ----------
@@ -40,27 +47,38 @@ st.title("🌁 SF Microclimate Outfit Planner")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
 
-st.subheader("Where will you be today?")
-for i, stop in enumerate(st.session_state.stops):
-    c1, c2, c3, c4 = st.columns([3, 2, 2, 1], vertical_alignment="bottom")
-    stop["neighborhood"] = c1.selectbox("Neighborhood", NAMES, index=NAMES.index(stop["neighborhood"]), key=f"n{i}")
-    stop["start"] = c2.time_input("From", stop["start"], step=1800, key=f"s{i}")
-    stop["end"] = c3.time_input("Until", stop["end"], step=1800, key=f"e{i}")
-    if c4.button("Remove", key=f"r{i}", disabled=len(st.session_state.stops) == 1):
-        st.session_state.stops.pop(i)
+c_pick, c_map = st.columns([1, 1], gap="large")
+
+with c_pick:  # compact stop picker: one row per stop
+    st.markdown("##### Where will you be today?")
+    h0, h1, h2, h3, _ = st.columns([0.35, 3, 1.7, 1.7, 0.6])
+    h1.caption("Place")
+    h2.caption("From")
+    h3.caption("Until")
+    for i, stop in enumerate(st.session_state.stops):
+        c0, c1, c2, c3, c4 = st.columns([0.35, 3, 1.7, 1.7, 0.6], vertical_alignment="center", gap="small")
+        c0.markdown(f"**{i + 1}**")
+        stop["neighborhood"] = c1.selectbox("Neighborhood", NAMES, index=NAMES.index(stop["neighborhood"]),
+                                            key=f"n{i}", label_visibility="collapsed")
+        stop["start"] = c2.time_input("From", stop["start"], step=1800, key=f"s{i}", label_visibility="collapsed")
+        stop["end"] = c3.time_input("Until", stop["end"], step=1800, key=f"e{i}", label_visibility="collapsed")
+        if c4.button("", icon=":material/close:", key=f"r{i}", help="Remove stop",
+                     disabled=len(st.session_state.stops) == 1):
+            st.session_state.stops.pop(i)
+            st.rerun()
+
+    b1, b2 = st.columns(2)
+    if b1.button("➕ Add stop", width="stretch"):
+        last_end = st.session_state.stops[-1]["end"]
+        st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end,
+                                       "end": time(min(last_end.hour + 2, 23))})
         st.rerun()
+    submitted = b2.button("Plan my outfit", type="primary", width="stretch")
 
-b1, b2, _ = st.columns([1, 1, 4])
-if b1.button("➕ Add stop"):
-    last_end = st.session_state.stops[-1]["end"]
-    st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end, "end": time(min(last_end.hour + 2, 23))})
-    st.rerun()
-submitted = b2.button("Plan my outfit", type="primary")
-
-errors = [f"Stop {i + 1}: 'Until' must be after 'From'."
-          for i, s in enumerate(st.session_state.stops) if s["end"] <= s["start"]]
-for e in errors:
-    st.error(e)
+    errors = [f"Stop {i + 1}: 'Until' must be after 'From'."
+              for i, s in enumerate(st.session_state.stops) if s["end"] <= s["start"]]
+    for e in errors:
+        st.error(e)
 
 
 # ---------- Output ----------
@@ -216,9 +234,26 @@ def recheck_section(res: dict) -> None:
         st.success("Nothing new changes your outfit.", icon="✅")
 
 
+
+stops = [{"neighborhood": s["neighborhood"], "start": iso(s["start"]), "end": iso(s["end"])}
+         for s in st.session_state.stops]
+
+# Results stay on screen (and on the map) until a stop changes.
+res = st.session_state.get("result")
+if res and res["stops"] != stops:
+    res = None
+
+with c_map:
+    pins = [{"neighborhood": raw["neighborhood"], "label": f"{fmt_time(raw['start'])}–{fmt_time(raw['end'])}"}
+            for raw in st.session_state.stops]
+    if res:
+        st.pydeck_chart(stop_map(pins, res["conditions"], stop_layers(res["outfit"], stops)), height=460)
+        st.caption("Hover a glow for details.")
+    else:
+        st.pydeck_chart(stop_map(pins), height=460)
+        st.caption("Hover a glow for details. Plan your outfit to add the weather.")
+
 if submitted and not errors:
-    stops = [{"neighborhood": s["neighborhood"], "start": iso(s["start"]), "end": iso(s["end"])}
-             for s in st.session_state.stops]
     res = {"stops": stops, "raw": [dict(s) for s in st.session_state.stops], "demo": demo,
            "outfit": None, "snapshot": None, "recheck": None, "error": None}
 
@@ -258,7 +293,6 @@ if submitted and not errors:
     st.session_state.result = res
     st.rerun()  # draw the finished page from session state (outfit on top)
 
-res = st.session_state.get("result")
 if res:
     st.divider()
     if res["error"]:
