@@ -1,5 +1,7 @@
 """The options the app recommends (a layer and shoes), with simple SVG icons."""
 
+import base64
+
 LAYERS = {
     "tshirt": "T-shirt",
     "sweater": "Sweater",
@@ -42,11 +44,18 @@ ACCENT = "#2563eb"
 MUTED = "#9ca3af"
 
 
-def icon(key: str, size: int = 56, active: bool = True) -> str:
+def svg(key: str, size: int = 56, active: bool = True) -> str:
     stroke = ACCENT if active else MUTED
     fill = "rgba(37,99,235,0.15)" if active else "none"
-    return (f'<svg viewBox="0 0 64 64" width="{size}" height="{size}" fill="{fill}" stroke="{stroke}" '
-            f'stroke-width="2" stroke-linejoin="round" stroke-linecap="round">{_SHAPES[key]}</svg>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}" '
+            f'fill="{fill}" stroke="{stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'
+            f'{_SHAPES[key]}</svg>')
+
+
+def icon(key: str, size: int = 56, active: bool = True) -> str:
+    """An <img> tag. st.html strips inline <svg>, so the SVG is embedded as a data URI."""
+    data = base64.b64encode(svg(key, size, active).encode()).decode()
+    return f'<img src="data:image/svg+xml;base64,{data}" width="{size}" height="{size}" alt="{label(key)}">'
 
 
 def label(key: str) -> str:
