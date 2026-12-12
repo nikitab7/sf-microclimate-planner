@@ -139,7 +139,7 @@ def outfit_section(outfit: dict) -> None:
         st.html(scale_html(SHOES, outfit["shoes"], "hot and dry", "wet"))
         st.markdown(outfit["shoes_reason"])
     with st.expander("Sources"):
-        for kind, label in {"forecast": "Forecasts", "local_report": "Reported by locals"}.items():
+        for kind, label in {"forecast": "Forecasts", "local_report": "Reported by locals", "web": "Web"}.items():
             links = ", ".join(f"[{s['name']}]({s['url']})" for s in outfit["sources"] if s["kind"] == kind)
             if links:
                 st.markdown(f"**{label}:** {links}")
