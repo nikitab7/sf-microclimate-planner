@@ -6,6 +6,7 @@
 """
 
 import json
+import os
 
 import streamlit as st
 from dotenv import find_dotenv, load_dotenv
@@ -38,9 +39,17 @@ def _for_agent(stop: dict, cond: dict | None) -> dict:
             "missing": f"No forecast data for {stop['neighborhood']}; rely on web search."}
 
 
+def missing_keys() -> list[str]:
+    """API keys live mode needs that aren't set (in .env or the environment)."""
+    return [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.environ.get(k)]
+
+
 def plan_outfit(stops: list[dict], conditions: list[dict | None], demo: bool = False, on_event=None) -> dict:
     if demo:
         return mocks.plan_outfit(stops, delay=1.0)
+    if missing := missing_keys():
+        raise RuntimeError(f"{' and '.join(missing)} not set. Add {'them' if len(missing) > 1 else 'it'} to .env "
+                           "(see README) and restart, or turn on Demo (top right) to try the saved fog day.")
     return _agent_plan(stops, [_for_agent(s, c) for s, c in zip(stops, conditions)], on_event=on_event)
 
 

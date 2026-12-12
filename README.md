@@ -1,85 +1,67 @@
-# Tavily Agent Starter
+# SF Microclimate Outfit Planner
 
-A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
+San Francisco can be 65°F and sunny in the Mission while Ocean Beach is 50°F in fog. Tell the app where you'll be today and when, and it tells you **one layer to bring and which shoes to wear** for the whole day.
 
-Every example runs the same agent two ways: without web access, then with Tavily search and extract tools wired in. The whole point is to give you a clean base you can clone, run in two minutes, and fork into whatever you're building.
+It combines three forecast models and the National Weather Service with **what locals are reporting right now**. Claude finds those reports with Tavily. Later in the day, **Re-check** searches again and flags only the news that changes your outfit, such as fog rolling in early.
 
-## Setup (10 minutes)
+## Run it in 2 minutes (no API keys needed)
 
-You need two keys and [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs the right Python for you).
 
-1. **Claude API key:** create one in the [Anthropic Console](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`. At a Build Day, claim your event credits first with the link your host shares, then create the key in that same Console organization.
-2. **Tavily API key:** sign up free at [app.tavily.com](https://app.tavily.com/) → `TAVILY_API_KEY`. At a Build Day, redeem the event code your host gives you for extra credits.
-3. **Claude Code + the Tavily plugin** (optional, recommended): inside a Claude Code session run `/plugin install tavily --marketplace tavily-ai/skills`.
-4. **Clone and install:**
+```bash
+git clone https://github.com/nikitab7/sf-microclimate-planner
+cd sf-microclimate-planner
+uv sync
+uv run streamlit run ui/app.py --server.headless true
+```
 
+Then open **http://localhost:8501/?demo=1** and click **Plan my outfit**.
+
+`?demo=1` turns on **Demo** (the switch in the top right). It replays a saved foggy day (Mission 9am–5pm, then Outer Sunset 6–10pm), so it works without keys and gives the same result every time.
+
+## Run it live (needs two keys)
+
+1. Get the keys:
+   - **Claude:** [console.anthropic.com](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`
+   - **Tavily:** [app.tavily.com](https://app.tavily.com/) (free tier is enough) → `TAVILY_API_KEY`
+2. Put them in `.env`:
    ```bash
-   git clone https://github.com/lakshyaag-tavily/tavily-hackathon-starter
-   cd tavily-hackathon-starter
-   uv sync
-   cp .env.example .env    # paste both keys
+   cp .env.example .env    # then paste both keys into .env
    ```
+3. Start the app as above, open **http://localhost:8501** (Demo off), pick your stops and click **Plan my outfit**.
 
-5. **Smoke test:** you should see a cited answer.
+A live plan takes about 10–20 seconds. The forecasts appear within a second, and the box under the button lists each web search Claude makes. Forecasts need no key, so they still show if a key is missing; the outfit then says which key to add.
 
-   ```bash
-   uv run quickstart/claude.py "What shipped in AI this week?"
-   ```
+## What happens when you click Plan
 
-No Claude credits yet? One working key per team is enough: pair with a teammate and tell your host.
+1. **Forecasts** (`data/`): for each stop and time window, we fetch the GFS, ECMWF and HRRR models from [Open-Meteo](https://open-meteo.com/) and the hourly [NWS](https://www.weather.gov/documentation/services-web-api) forecast, all free and keyless. We combine them into the worst case per stop (coldest feels-like, strongest wind, highest rain chance), detect fog, and rate how much the sources agree.
+2. **Agent** (`agent/planner.py`): Claude (`claude-sonnet-5-5`) gets the forecasts and uses **Tavily search** to find fresh local reports (Reddit, Karl the Fog, local news) and **Tavily extract** to read promising pages. It returns one layer (T-shirt → heavy jacket), shoes (sandals → waterproof boots), a reason for each stop, and its sources.
+3. **Re-check** (`agent/monitor.py`): when you plan, the app saves what Tavily found. **Re-check** searches again, keeps only results that are new, and asks Claude whether any of them change your outfit. In Demo mode it replays saved "later" results but still makes **one Claude call**, so it needs `ANTHROPIC_API_KEY`.
 
-`quickstart/claude.py`, the Deep Agents script and the notebook all run on Claude with just those two keys. Prefer [Nebius Token Factory](https://tokenfactory.nebius.com/)? Add `NEBIUS_API_KEY` and use `quickstart/agent.py` (Nebius only) or `--provider nebius`.
+## Project layout
 
-## Where to start
+| Path | What's inside |
+|---|---|
+| `ui/app.py` | The Streamlit app (start here) |
+| `ui/backend.py` | The one place the UI gets data from: live sources, or the saved fog day in Demo mode |
+| `ui/map.py`, `ui/layers.py` | The stop map, and the clothing icons |
+| `data/` | Forecast fetching (Open-Meteo, NWS), the 23 neighborhoods, and the combining logic |
+| `agent/` | The Claude + Tavily planner and the Re-check monitor |
+| `fixtures/` | The saved fog day used by Demo mode |
+| `PRD.md` | Product spec: the problem, sources, and data contracts |
 
-| Folder / File | What's inside | Best for |
-|---|---|---|
-| [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
-| [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
-| [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
-
-More to try once `.env` is ready:
-
-```bash
-# Claude + Tavily: the same question without web, then with Tavily
-uv run quickstart/claude.py --compare
-
-# LangChain Deep Agents on Claude (multi-step planning)
-uv run langchain-deepagents/agent.py
-uv run jupyter lab langchain-deepagents/tavily_agent.ipynb
-
-# Nebius Token Factory + Tavily (needs NEBIUS_API_KEY)
-uv run quickstart/agent.py --compare
-```
-
-## Using Tavily in your coding agent
-
-This repo ships with [`.agents/skills/`](.agents/skills/), [`.mcp.json`](.mcp.json), [`AGENTS.md`](AGENTS.md), and [`CLAUDE.md`](CLAUDE.md), so coding agents already have Tavily SDK docs and MCP config when you open the project.
-
-If you want Tavily set up globally across your coding agents (Claude Code, Cursor, Codex):
+## Other things to try
 
 ```bash
-npx @tavily/cli init
-
-# On a remote/SSH VM without a local browser (use SSH port forwarding or set TAVILY_API_KEY):
-npx @tavily/cli init --no-browser
+uv run pytest                                                # unit tests for the forecast combining
+PYTHONPATH=. uv run python -m data.conditions "Outer Sunset" 18:00 22:00   # live forecast JSON for one stop
 ```
 
-**Using Claude Code?** You can also install the official plugin directly inside a session to get the skills, hosted MCP server, and session hook together:
+## Troubleshooting
 
-```text
-/plugin install tavily --marketplace tavily-ai/skills
-```
+- **Streamlit asks for an email:** keep `--server.headless true` in the start command (or just press Enter).
+- **Port 8501 is in use:** add `--server.port 8502` and open that port instead.
+- **The map is blank for a few seconds:** the street map loads from CARTO on first open; the stops and labels are drawn on top once it arrives.
+- **"…API_KEY not set":** add the key to `.env` and restart Streamlit, or use Demo mode.
 
-Or from the Anthropic marketplace: `claude plugin install tavily@claude-plugins-official`.
-
-**Want just the skills (or ready-made workflows)?** Browse [skills.tavily.com](https://skills.tavily.com) or install from the CLI:
-
-```bash
-npx skills add tavily-ai/skills -y
-npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -y
-```
-
-## License
-
-[MIT](LICENSE)
+Built at Tavily Build Day on the [Tavily agent starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter) (its examples are still in `quickstart/` and `langchain-deepagents/`). MIT license.
