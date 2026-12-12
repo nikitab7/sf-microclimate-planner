@@ -20,6 +20,10 @@ NAMES = sorted(NEIGHBORHOODS)
 AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
 
 st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wide")
+# The map is a static picture: hide its zoom buttons and full-screen button.
+st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
+        "[data-testid='stDeckGlJsonChart'] [data-testid='stBaseButton-elementToolbar']"
+        "{display:none !important}</style>")
 
 
 # ---------- Input ----------
@@ -38,7 +42,7 @@ st.title("🌁 SF Microclimate Outfit Planner")
 st.caption("One outfit for a day that moves through San Francisco's microclimates, "
            "built from several forecasts plus what locals are seeing.")
 
-c_pick, c_map = st.columns([2, 3], gap="large")
+c_pick, c_map = st.columns([1, 1], gap="large")
 
 with c_pick:  # compact stop picker: one row per stop
     st.markdown("##### Where will you be today?")
@@ -192,11 +196,11 @@ with c_map:
     pins = [{"neighborhood": raw["neighborhood"], "label": f"{fmt_time(raw['start'])}–{fmt_time(raw['end'])}"}
             for raw in st.session_state.stops]
     if result:
-        st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=430)
-        st.caption("Glow: orange = light layer, blue = bundle up. Left icon = weather, right = what to wear.")
+        st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=300)
+        st.caption("Hover a glow for details. Orange = light layer, blue = bundle up.")
     else:
-        st.pydeck_chart(stop_map(pins), height=430)
-        st.caption("Your stops, in order. Plan your outfit to add the weather.")
+        st.pydeck_chart(stop_map(pins), height=300)
+        st.caption("Hover a glow for details. Plan your outfit to add the weather.")
 
 if result:
     st.divider()
