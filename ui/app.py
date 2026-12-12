@@ -181,10 +181,13 @@ def _conditions_text(stop: dict, cond: dict | None, layer: dict | None) -> None:
         st.caption(f"Forecasts from {names}.")
 
 
-def outfit_section(outfit: dict) -> None:
+def outfit_section(res: dict) -> None:
+    outfit = res["outfit"]
     layer = LAYERS.get(outfit["layer"], outfit["layer"]).lower()
     shoes = SHOES.get(outfit["shoes"], outfit["shoes"]).lower()
-    st.subheader(f"Bring a {layer} and wear {shoes}")
+    c_head, c_btn = st.columns([5, 1], vertical_alignment="center")
+    c_head.subheader(f"Bring a {layer} and wear {shoes}")
+    recheck_section(res, c_btn)
     c_layer, c_shoes = st.columns([4, 3], gap="large")
     with c_layer:
         st.html(scale_html(LAYERS, outfit["layer"], "lighter", "warmer"))
@@ -206,17 +209,19 @@ def stop_layers(outfit: dict | None, stops: list[dict]) -> list[dict | None]:
             for i, s in enumerate(stops)]
 
 
-def recheck_section(res: dict) -> None:
-    """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit."""
-    c1, c2 = st.columns([1, 6], vertical_alignment="center")
-    clicked = c1.button("Re-check", icon=":material/refresh:", disabled=res.get("snapshot") is None,
-                        help="Search again for what locals are reporting and flag anything that changes your outfit.")
+def recheck_section(res: dict, btn_col) -> None:
+    """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit.
+
+    The button sits beside the outfit heading; its status line and any changes go right under the heading."""
+    clicked = btn_col.button("Re-check", icon=":material/refresh:", type="primary", width="stretch",
+                             disabled=res.get("snapshot") is None,
+                             help="Search again for what locals are reporting and flag anything that changes your outfit.")
     if res.get("snapshot") is None:
-        c2.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
+        st.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
     elif res.get("recheck"):
-        c2.caption(f"Last checked {res['recheck']['checked_at'][-5:]} · {res['recheck']['new_results']} new results")
+        st.caption(f"Last checked {res['recheck']['checked_at'][-5:]} · {res['recheck']['new_results']} new results")
     else:
-        c2.caption(f"Local reports saved at {res['snapshot']['ran_at'][-5:]}. Re-check later to see what changed.")
+        st.caption(f"Local reports saved at {res['snapshot']['ran_at'][-5:]}. Re-check later to see what changed.")
 
     if clicked:
         with st.spinner("Searching for new local reports…"):
@@ -317,8 +322,7 @@ if res:
     if res["error"]:
         st.error(res["error"])
     if res["outfit"]:
-        outfit_section(res["outfit"])
-        recheck_section(res)
+        outfit_section(res)
 
     st.subheader("Conditions")
     for raw, cond, layer in zip(res["raw"], res["conditions"], stop_layers(res["outfit"], res["stops"])):
