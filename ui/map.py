@@ -11,7 +11,7 @@ from data.neighborhoods import NEIGHBORHOODS
 from ui.layers import LAYERS
 
 # Fixed view of the whole city. The map can't be dragged or zoomed.
-SF_VIEW = pdk.ViewState(latitude=37.7610, longitude=-122.4560, zoom=10.85, pitch=0)  # fits beside the sidebar
+SF_VIEW = pdk.ViewState(latitude=37.7610, longitude=-122.4560, zoom=11.3, pitch=0)  # fills the half-page map (no sidebar)
 STATIC = pdk.View(type="MapView", controller=False)
 
 GLOW = [79, 70, 229]  # indigo #4F46E5, the app's one accent color (icons, buttons)
@@ -20,7 +20,7 @@ LABEL_OTHER = [100, 116, 139, 200]  # slate gray
 # Nudge labels that sit on top of each other at this zoom (pixels: right, down).
 LABEL_OFFSET = {"FiDi": [16, 9], "Chinatown": [-22, -7], "Potrero Hill": [8, 13], "Dogpatch": [22, -6]}
 WEATHER_WORD = {"rain": "🌧️ rain likely", "fog": "🌫️ fog", "wind": "💨 windy", "cloud": "☁️ cloudy", "sun": "☀️ sunny"}
-FONT = "'Inter, Helvetica Neue, Arial, sans-serif'"
+FONT = "'Charter, Georgia, serif'"
 
 
 def weather_kind(cond: dict | None) -> str | None:

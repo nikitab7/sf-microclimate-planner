@@ -1,4 +1,4 @@
-# One calm accent (indigo), lots of white, soft gray surfaces, rounded corners, a clean sans-serif.
+# One calm accent (indigo), lots of white, soft gray surfaces, rounded corners, a friendly serif (Charter, Georgia fallback).
 [theme]
 base = "light"
 primaryColor = "#4F46E5"
@@ -9,7 +9,7 @@ linkColor = "#4F46E5"
 borderColor = "#E6E8EF"
 showWidgetBorder = true
 baseRadius = "0.75rem"
-font = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-headingFont = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+font = "Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, Cambria, serif"
+headingFont = "Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, Cambria, serif"
 headingFontWeights = [650, 600, 600, 600, 600, 600]
 headingFontSizes = ["2.25rem", "1.5rem", "1.2rem"]
