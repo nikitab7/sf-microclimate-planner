@@ -20,10 +20,11 @@ NAMES = sorted(NEIGHBORHOODS)
 AGREEMENT_COLOR = {"high": "green", "medium": "orange", "low": "red"}
 
 st.set_page_config(page_title="SF Outfit Planner", page_icon="🌁", layout="wide")
-# The map is a static picture: hide its zoom buttons and full-screen button.
+# The map is a static picture: hide its zoom and full-screen buttons and the drag (grab) cursor.
 st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "[data-testid='stDeckGlJsonChart'] [data-testid='stBaseButton-elementToolbar']"
-        "{display:none !important}</style>")
+        "{display:none !important}"
+        "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}</style>")
 
 
 # ---------- Input ----------
@@ -196,10 +197,10 @@ with c_map:
     pins = [{"neighborhood": raw["neighborhood"], "label": f"{fmt_time(raw['start'])}–{fmt_time(raw['end'])}"}
             for raw in st.session_state.stops]
     if result:
-        st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=300)
+        st.pydeck_chart(stop_map(pins, result["conditions"], stop_layers(result["outfit"], stops)), height=460)
         st.caption("Hover a glow for details. Orange = light layer, blue = bundle up.")
     else:
-        st.pydeck_chart(stop_map(pins), height=300)
+        st.pydeck_chart(stop_map(pins), height=460)
         st.caption("Hover a glow for details. Plan your outfit to add the weather.")
 
 if result:

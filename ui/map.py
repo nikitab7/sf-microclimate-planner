@@ -11,7 +11,7 @@ from data.neighborhoods import NEIGHBORHOODS
 from ui.layers import LAYERS
 
 # Fixed view of the whole city. The map can't be dragged or zoomed.
-SF_VIEW = pdk.ViewState(latitude=37.7665, longitude=-122.4480, zoom=11.05, pitch=0)
+SF_VIEW = pdk.ViewState(latitude=37.7625, longitude=-122.4525, zoom=11.35, pitch=0)
 STATIC = pdk.View(type="MapView", controller=False)
 
 # Glow color: one neutral color before planning; after, warm (light layer) to cold (heavy layer).
@@ -50,7 +50,7 @@ def _feels(cond: dict | None) -> str:
 
 
 def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
-             layers: list[dict | None] | None = None, height: int = 300) -> pdk.Deck:
+             layers: list[dict | None] | None = None, height: int = 460) -> pdk.Deck:
     """stops: [{neighborhood, label}] in order. conditions / layers (per stop) add color and hover details."""
     glows = []
     for i, s in enumerate(stops):
@@ -78,7 +78,7 @@ def stop_map(stops: list[dict], conditions: list[dict | None] | None = None,
                     pickable=(r == 700), stroked=False)
           for r, a in ((700, 45), (450, 70), (250, 110), (110, 190))],
         # Every neighborhood's name, so the map reads at a glance. Yours are brighter.
-        pdk.Layer("TextLayer", labels, get_position="position", get_text="name", get_size=10,
+        pdk.Layer("TextLayer", labels, get_position="position", get_text="name", get_size=12,
                   get_color="color", font_family=FONT, character_set="'auto'", font_weight=500,
                   outline_width=2, outline_color=[17, 24, 39], font_settings={"sdf": True}),
     ]
