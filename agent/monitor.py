@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 from typing import Callable
 
@@ -34,6 +33,13 @@ from dotenv import find_dotenv, load_dotenv
 from tavily import TavilyClient
 
 ROOT = Path(__file__).resolve().parent.parent
+try:  # imported as a package (e.g. from the UI)
+    from agent.planner import final_text
+    from agent.sf_time import sf_now
+except ImportError:  # run as a script
+    from planner import final_text
+    from sf_time import sf_now
+
 MODEL = "claude-sonnet-5-5"
 MAX_AGE_HOURS = 0  # on-demand re-checks (< 1 hour apart): always fresh
 DEMO_SNAPSHOT = ROOT / "fixtures" / "monitor_before_sunset_fog.json"
@@ -48,7 +54,7 @@ SearchFn = Callable[[str], list[dict]]
 def tavily_search(query: str) -> list[dict]:
     res = TavilyClient().search(
         query=query,
-        search_depth="advanced",
+        search_depth="basic",  # 1 credit (advanced is 2); re-checks run once per stop each time
         max_results=8,
         time_range="day",
         max_age_hours=MAX_AGE_HOURS,
@@ -70,7 +76,7 @@ def take_snapshot(stops: list[dict], search_fn: SearchFn = tavily_search) -> dic
     for s in stops:
         q = QUERY.format(neighborhood=s["neighborhood"])
         out.append({"neighborhood": s["neighborhood"], "query": q, "items": search_fn(q)})
-    return {"ran_at": time.strftime("%Y-%m-%dT%H:%M"), "kind": "search",
+    return {"ran_at": sf_now().strftime("%Y-%m-%dT%H:%M"), "kind": "search",
             "max_age_hours": MAX_AGE_HOURS, "stops": out}
 
 
@@ -98,11 +104,12 @@ CHANGES_SCHEMA = {
     "additionalProperties": False,
 }
 
-JUDGE_SYSTEM = """You check whether new web results about San Francisco neighborhoods change someone's outfit for today.
+JUDGE_SYSTEM = """You check whether new web results about San Francisco neighborhoods change what someone should wear today.
 
-You get the outfit they already planned and ONLY the web results that are new since they planned.
-Keep a change only if it would make them add, drop or swap a clothing item (fog arriving or clearing early,
-wind picking up, rain, heat, smoke). Ignore results that just repeat what the plan already assumed,
+You get the outfit they already planned (one layer for the day: tshirt < sweater < light_jacket < heavy_jacket,
+the layer each stop needs, and shoes: sandals, sneakers or waterproof_boots) and ONLY the web results that are new
+since they planned. Keep a change only if it would change a layer or the shoes, or when they need to put the layer on
+(fog arriving or clearing early, wind picking up, rain, heat, smoke). Ignore results that just repeat what the plan already assumed,
 are not about today, or are not about that neighborhood. It is fine, and common, to return no changes.
 Say whether each change comes from a local report or a forecast. Never invent an official alert."""
 
@@ -133,15 +140,13 @@ def what_changed(
             max_tokens=4096,
             system=JUDGE_SYSTEM,
             messages=[{"role": "user", "content": (
-                f"Current time: {time.strftime('%H:%M')}. Planned at: {snapshot['ran_at']}.\n\n"
-                f"Planned outfit:\n{json.dumps({k: plan[k] for k in ('summary', 'items')}, indent=2)}\n\n"
+                f"Now in San Francisco: {sf_now():%Y-%m-%d %H:%M}. Planned at: {snapshot['ran_at']}.\n\n"
+                f"Planned outfit:\n{json.dumps({k: plan[k] for k in ('layer', 'reason', 'shoes', 'shoes_reason', 'stops') if k in plan}, indent=2)}\n\n"
                 f"New web results since then:\n{json.dumps(new_items, indent=2)}"
             )}],
             output_config={"format": {"type": "json_schema", "schema": CHANGES_SCHEMA}},
         )
-        if response.stop_reason != "refusal":
-            text = next(b.text for b in response.content if b.type == "text")
-            changes = json.loads(text)["changes"]
+        changes = json.loads(final_text(response))["changes"]
 
     return {
         "changes": changes,
@@ -180,13 +185,12 @@ def main() -> None:
     args = parser.parse_args()
     load_dotenv(find_dotenv())
 
-    sys.path.insert(0, str(Path(__file__).parent))
     from planner import plan_outfit
     from parse_stops import parse_stops
 
     if args.demo:
-        stops = [{"neighborhood": "Mission", "start": "09:00", "end": "17:00"},
-                 {"neighborhood": "Outer Sunset", "start": "18:00", "end": "22:00"}]
+        stops = [{"neighborhood": "Mission", "start": "2026-12-14T09:00", "end": "2026-12-14T17:00"},
+                 {"neighborhood": "Outer Sunset", "start": "2026-12-14T18:00", "end": "2026-12-14T22:00"}]
         plan = json.loads((ROOT / "fixtures" / "outfit_sunset_fog.json").read_text())
         snapshot = json.loads(DEMO_SNAPSHOT.read_text())
         result = what_changed(plan, snapshot, stops, search_fn=demo_search_fn())
@@ -195,11 +199,11 @@ def main() -> None:
         print("Planning...", file=sys.stderr)
         plan = plan_outfit(stops)
         snapshot = take_snapshot(stops)
-        folder = save_monitor("Outfit day " + time.strftime("%Y %m %d"), snapshot)
+        folder = save_monitor("Outfit day " + sf_now().strftime("%Y %m %d"), snapshot)
         print(f"Baseline saved to {folder.relative_to(ROOT)} "
               f"({sum(len(s['items']) for s in snapshot['stops'])} results). Re-checking...", file=sys.stderr)
         result = what_changed(plan, snapshot, stops)
-        save_monitor("Outfit day " + time.strftime("%Y %m %d"), result["snapshot"])
+        save_monitor("Outfit day " + sf_now().strftime("%Y %m %d"), result["snapshot"])
 
     print(f"Checked at {result['checked_at']}: {result['new_results']} new results, "
           f"{len(result['changes'])} change(s) that matter.")
