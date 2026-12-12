@@ -5,14 +5,19 @@
 
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from data import nws, open_meteo
 from data.aggregate import aggregate, summarize_source
 from data.neighborhoods import NEIGHBORHOODS
 from data.timewin import parse_local
 
-FETCHERS = {"open-meteo": open_meteo.fetch, "nws": nws.fetch}
+DEADLINE_S = 6
+
+FETCHERS = {
+    "open-meteo": lambda place, t0, t1: open_meteo.fetch(place["lat"], place["lon"], t0, t1),
+    "nws": lambda place, t0, t1: nws.fetch(place["lat"], place["lon"], t0, t1, grid=place.get("nws_grid")),
+}
 
 
 def get_conditions(neighborhood: str, start: str, end: str) -> dict:
@@ -27,13 +32,20 @@ def get_conditions(neighborhood: str, start: str, end: str) -> dict:
 
     rows_by_source: dict[str, list[dict]] = {}
     errors = []
-    with ThreadPoolExecutor(len(FETCHERS)) as pool:
-        futures = {name: pool.submit(fn, place["lat"], place["lon"], t0, t1) for name, fn in FETCHERS.items()}
-        for name, fut in futures.items():
-            try:
-                rows_by_source.update(fut.result())
-            except Exception as e:  # one bad source never breaks the stop
-                errors.append(f"{name}: {type(e).__name__}: {e}")
+    # A hard deadline for the whole stop: httpx timeouts apply per step (connect, each read), so a stalled
+    # source could otherwise hold the page for much longer. Late sources are skipped, not waited for.
+    pool = ThreadPoolExecutor(len(FETCHERS))
+    futures = {name: pool.submit(fn, place, t0, t1) for name, fn in FETCHERS.items()}
+    wait(futures.values(), timeout=DEADLINE_S)
+    pool.shutdown(wait=False, cancel_futures=True)
+    for name, fut in futures.items():
+        if not fut.done():
+            errors.append(f"{name}: no answer within {DEADLINE_S}s, skipped")
+            continue
+        try:
+            rows_by_source.update(fut.result())
+        except Exception as e:  # one bad source never breaks the stop
+            errors.append(f"{name}: {type(e).__name__}: {e}")
 
     per_source = [summarize_source(src, rows) for src, rows in rows_by_source.items()]
     if not per_source:

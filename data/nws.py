@@ -9,13 +9,17 @@ import httpx
 from data.timewin import SF
 
 HEADERS = {"User-Agent": "sf-outfit-planner (hackathon project)", "Accept": "application/geo+json"}
+TIMEOUT = 4  # NWS is optional (we have three other models): skip it rather than make the user wait
+# Retry once if connecting stalls (see open_meteo.py).
+CLIENT = httpx.Client(transport=httpx.HTTPTransport(retries=1), headers=HEADERS)
 
 
 @lru_cache(maxsize=64)
-def _hourly_url(lat: float, lon: float, timeout: float = 10) -> str:
-    """The /points lookup never changes for a location, so it is cached."""
-    r = httpx.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", headers=HEADERS, timeout=timeout)
-    return r.raise_for_status().json()["properties"]["forecastHourly"]
+def _points_grid(lat: float, lon: float) -> str:
+    """Slow (5-60 s) and only needed for a neighborhood without a stored nws_grid."""
+    r = httpx.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", headers=HEADERS, timeout=30)
+    p = r.raise_for_status().json()["properties"]
+    return f"{p['gridId']}/{p['gridX']},{p['gridY']}"
 
 
 def _mph(wind: str | None) -> float | None:
@@ -24,9 +28,14 @@ def _mph(wind: str | None) -> float | None:
     return max(nums) if nums else None
 
 
-def fetch(lat: float, lon: float, start: datetime, end: datetime, timeout: float = 10) -> dict[str, list[dict]]:
-    """{"nws": [hourly rows]} for the hours in [start, end); {} if NWS has none (e.g. the window is past)."""
-    r = httpx.get(_hourly_url(lat, lon), headers=HEADERS, timeout=timeout)
+def fetch(lat: float, lon: float, start: datetime, end: datetime, grid: str | None = None,
+          timeout: float = TIMEOUT) -> dict[str, list[dict]]:
+    """{"nws": [hourly rows]} for the hours in [start, end); {} if NWS has none (e.g. the window is past).
+
+    grid: the NWS grid cell, e.g. "MTR/85,104" (stored in data/neighborhoods.py).
+    """
+    grid = grid or _points_grid(lat, lon)
+    r = CLIENT.get(f"https://api.weather.gov/gridpoints/{grid}/forecast/hourly", timeout=httpx.Timeout(timeout, connect=2))
     rows = []
     for p in r.raise_for_status().json()["properties"]["periods"]:
         t = datetime.fromisoformat(p["startTime"]).astimezone(SF).replace(tzinfo=None)
