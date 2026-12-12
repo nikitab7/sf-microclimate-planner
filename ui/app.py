@@ -27,6 +27,10 @@ st.html("<style>[data-testid='stDeckGlJsonChartZoomButton'],"
         "{display:none !important}"
         "[data-testid='stDeckGlJsonChart'] .deck-root,[data-testid='stDeckGlJsonChart'] .deck-root *{cursor:default !important}"
         "[data-testid='stDeckGlJsonChart']{border:1px solid #E6E8EF;border-radius:12px;overflow:hidden}</style>")
+# Serif for headings and reading text (theme); sans-serif for the form: inputs, dropdowns, buttons, toggle, form labels.
+SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+st.html(f"<style>input, button, [data-baseweb='select'] *, [data-baseweb='popover'] li,"
+        f"[data-testid='stCheckbox'] p, .st-key-picker p {{font-family: {SANS} !important}}</style>")
 
 
 # ---------- Input ----------
@@ -51,7 +55,7 @@ st.caption("One outfit for a day that moves through San Francisco's microclimate
 
 c_pick, c_map = st.columns([1, 1], gap="large")
 
-with c_pick:  # compact stop picker: one row per stop
+with c_pick, st.container(key="picker"):  # compact stop picker: one row per stop
     st.markdown("##### Where will you be today?")
     h0, h1, h2, h3, _ = st.columns([0.35, 3, 1.7, 1.7, 0.6])
     h1.caption("Place")
