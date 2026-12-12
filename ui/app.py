@@ -70,7 +70,7 @@ with c_pick:  # compact stop picker: one row per stop
             st.rerun()
 
     b1, b2 = st.columns(2)
-    if b1.button("➕ Add stop", width="stretch"):
+    if b1.button("Add stop", icon=":material/add:", width="stretch"):
         last_end = st.session_state.stops[-1]["end"]
         st.session_state.stops.append({"neighborhood": "FiDi", "start": last_end,
                                        "end": time(min(last_end.hour + 2, 23))})
@@ -204,8 +204,8 @@ def stop_layers(outfit: dict | None, stops: list[dict]) -> list[dict | None]:
 
 def recheck_section(res: dict) -> None:
     """'What changed since you planned?': re-run the Tavily searches and keep only changes that affect the outfit."""
-    c1, c2 = st.columns([1, 4], vertical_alignment="center")
-    clicked = c1.button("🔄 Re-check", disabled=res.get("snapshot") is None,
+    c1, c2 = st.columns([1, 6], vertical_alignment="center")
+    clicked = c1.button("Re-check", icon=":material/refresh:", disabled=res.get("snapshot") is None,
                         help="Search again for what locals are reporting and flag anything that changes your outfit.")
     if res.get("snapshot") is None:
         c2.caption(f"Re-check isn't available: the first search for local reports failed ({res.get('snapshot_error')}).")
