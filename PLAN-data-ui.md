@@ -1,6 +1,6 @@
 # Implementation plan: data + UI (Person A)
 
-Builds `get_conditions()` and the Streamlit UI from the [PRD](PRD.md). The agent side (`plan_outfit()`) is
+Builds `get_conditions()`, the local-reports monitor and the Streamlit UI from the [PRD](PRD.md). The agent side (`plan_outfit()`) is
 Person B's; until it lands, the UI uses `fixtures/mocks.py`.
 
 ## Layout
@@ -67,6 +67,15 @@ Find a network we can read without owning a station (Weather Underground's API i
 options like Synoptic/MesoWest or CWOP). If nothing works in the time box, return `local_reports: []` from our side
 and rely on B's Tavily reports.
 
+### 6b. Tavily monitor for local reports
+- `data/monitor.py`: one Tavily search per neighborhood (or per area), `max_age_hours` set to the refresh interval,
+  `time_range="day"`. Save results to `data/store/local_reports.json` (or SQLite) with the time first seen.
+  A URL not in the previous snapshot is a new report.
+- Refresh on page load when the store is older than 30 min; `uv run python -m data.monitor --loop` keeps it warm for the demo.
+- Shared by all visitors, so no accounts. Count searches per day before picking the interval.
+- `get_conditions()` reads the store for each stop's neighborhood into `local_reports` (source `social`).
+- Optional: an extract monitor on the NWS forecast discussion page (hash changes = forecasters updated).
+
 ### 7. Switch to the real functions
 Swap the import, run the demo day end to end with B's agent, and fix whatever differs from the fixtures.
 
@@ -76,8 +85,9 @@ Swap the import, run the demo day end to end with B's agent, and fix whatever di
   already supports this; add e.g. `conditions_smoke_day.json`).
 
 ## To agree with Person B
-1. **Who produces social-post local reports?** The fixture puts them in `get_conditions().local_reports`, but they come
-   from Tavily on B's side. Proposal: A returns station reports only; B adds social reports, and they appear in
-   `plan_outfit().sources` (kind `local_report`). The UI then shows both.
+1. **Who produces social-post local reports?** Proposal: A's monitor (step 6b) does, in `get_conditions().local_reports`,
+   as the fixture already shows. B's agent searches at question time for context the monitor misses.
+   **The `plan_outfit` contract changed:** it now returns `layer`, `reason`, `shoes`, `shoes_reason`, per-stop
+   `stops` and `sources` (see the PRD and `fixtures/outfit_sunset_fog.json`).
 2. **Per-source numbers = worst case over the window** (step 4).
 3. **Date:** stops are for today only, or should the input include a date?
